@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Risk Settings</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;}
+.nav-links a:hover{color:white;}
+.container{padding:28px 32px;max-width:1100px;margin:0 auto;}
+h1{font-size:22px;margin-bottom:6px;}
+.sub{color:#64748b;font-size:14px;margin-bottom:26px;}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-bottom:22px;}
+.card{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:22px;}
+.card h2{font-size:15px;font-weight:600;margin-bottom:16px;color:#e2e8f0;}
+.form-group{margin-bottom:16px;}
+label{display:block;font-size:12px;color:#94a3b8;margin-bottom:5px;}
+input[type=number]{width:100%;padding:10px 12px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:white;font-size:14px;}
+input[type=number]:focus{outline:none;border-color:#22c55e;}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1e293b;}
+.toggle-row:last-child{border:none;}
+.toggle-label{font-size:13px;}
+.toggle-desc{font-size:11px;color:#64748b;margin-top:2px;}
+.toggle-switch{position:relative;width:40px;height:22px;}
+.toggle-switch input{opacity:0;width:0;height:0;}
+.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#1e293b;border-radius:22px;transition:.3s;}
+.slider:before{position:absolute;content:"";height:16px;width:16px;left:3px;bottom:3px;background:white;border-radius:50%;transition:.3s;}
+input:checked+.slider{background:#22c55e;}
+input:checked+.slider:before{transform:translateX(18px);}
+.save-btn{width:100%;padding:12px;background:#22c55e;border:none;border-radius:8px;color:white;font-size:15px;font-weight:600;cursor:pointer;transition:.2s;}
+.save-btn:hover{background:#16a34a;}
+/* Margin Dashboard */
+.margin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px;}
+.m-card{background:#0f172a;border-radius:9px;padding:14px;border:1px solid #1e293b;}
+.m-label{font-size:11px;color:#64748b;margin-bottom:4px;}
+.m-val{font-size:19px;font-weight:600;}
+.m-val.g{color:#22c55e;}.m-val.r{color:#ef4444;}.m-val.a{color:#f59e0b;}
+/* Progress */
+.prog-wrap{background:#1e293b;border-radius:5px;height:8px;overflow:hidden;margin-top:4px;}
+.prog-fill{height:8px;border-radius:5px;transition:.5s;}
+/* Trade history */
+table{width:100%;border-collapse:collapse;}
+th{background:#1e293b;padding:9px 12px;text-align:left;font-size:11px;color:#94a3b8;}
+td{padding:9px 12px;border-bottom:1px solid #1e293b;font-size:13px;}
+tr:hover td{background:#0d1a2e;}
+.badge{padding:3px 8px;border-radius:10px;font-size:11px;font-weight:600;}
+.badge-green{background:#0d2a1a;color:#22c55e;}
+.badge-red{background:#300;color:#ef4444;}
+.badge-amber{background:#1f1800;color:#f59e0b;}
+/* Full width card */
+.full-card{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:22px;margin-bottom:22px;}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/portfolio">Portfolio</a>
+    <a href="/backtest">Backtest</a>
+  </div>
+</nav>
+
+<div class="container">
+  <h1>🛡️ Risk Management & Discipline</h1>
+  <div class="sub">Set your safety limits. Protect yourself from large losses and emotional trading.</div>
+
+  <!-- STATUS CARDS -->
+  <div class="margin-grid">
+    <div class="m-card">
+      <div class="m-label">Today's P&L</div>
+      <div class="m-val {{ 'r' if daily_pnl < 0 else 'g' }}">₹{{ daily_pnl }}</div>
+      <div class="prog-wrap"><div class="prog-fill" id="pnlProg"
+        style="background:{{ '#ef4444' if daily_pnl < -user.daily_loss_limit*0.8 else '#f59e0b' if daily_pnl < -user.daily_loss_limit*0.5 else '#22c55e' }};
+               width:{{ [daily_pnl|abs / user.daily_loss_limit * 100, 100]|min|round }}%"></div></div>
+    </div>
+    <div class="m-card">
+      <div class="m-label">Trades Today</div>
+      <div class="m-val {{ 'r' if trade_count >= user.daily_trade_limit else 'a' if trade_count > user.daily_trade_limit*0.7 else 'g' }}">{{ trade_count }} / {{ user.daily_trade_limit }}</div>
+      <div class="prog-wrap"><div class="prog-fill" style="background:#3b82f6;width:{{ [trade_count/user.daily_trade_limit*100,100]|min|round }}%"></div></div>
+    </div>
+    <div class="m-card">
+      <div class="m-label">Cooldown Status</div>
+      <div class="m-val {{ 'r' if cooldown_secs > 0 else 'g' }}">{{ '⏸ ' + cooldown_secs|string + 's' if cooldown_secs > 0 else '✓ Clear' }}</div>
+      <div class="m-label" style="margin-top:6px;">Triggers after 3 losses &gt; ₹500 in 30 min</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LIMITS FORM -->
+    <div class="card">
+      <h2>📊 Trading Limits</h2>
+      <form method="post">
+        <div class="form-group">
+          <label>Daily Loss Limit (₹) <span style="color:#64748b;font-size:11px;">— Trading locks when this is hit</span></label>
+          <input type="number" name="daily_loss_limit" value="{{ user.daily_loss_limit|int }}" min="100" max="100000" step="100">
+        </div>
+        <div class="form-group">
+          <label>Max Loss Per Trade (₹) <span style="color:#64748b;font-size:11px;">— Auto stop-loss level</span></label>
+          <input type="number" name="max_trade_loss" value="{{ user.max_trade_loss|int }}" min="50" max="50000" step="50">
+        </div>
+        <div class="form-group">
+          <label>Daily Trade Limit <span style="color:#64748b;font-size:11px;">— Max trades per day</span></label>
+          <input type="number" name="daily_trade_limit" value="{{ user.daily_trade_limit }}" min="1" max="100">
+        </div>
+
+        <div style="margin-top:18px;">
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Cooldown Timer</div>
+              <div class="toggle-desc">15-min pause after 3 consecutive losing trades</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" name="cooldown_enabled" {{ 'checked' if user.cooldown_enabled }}>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" class="save-btn" style="margin-top:20px;">Save Settings</button>
+      </form>
+    </div>
+
+    <!-- DISCIPLINE INFO -->
+    <div class="card">
+      <h2>🧘 Discipline Tools</h2>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">🔒 Daily Loss Lock</div>
+          <div class="toggle-desc">Trading automatically stops once daily limit is hit. No override possible until next day.</div>
+        </div>
+        <span class="badge badge-green">Active</span>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">⏸ Cooldown Timer</div>
+          <div class="toggle-desc">After 3 losses ≥ ₹500 within 30 minutes, a 15-minute cooldown begins.</div>
+        </div>
+        <span class="badge {{ 'badge-green' if user.cooldown_enabled else 'badge-red' }}">{{ 'Active' if user.cooldown_enabled else 'Off' }}</span>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">📊 Overtrading Alert</div>
+          <div class="toggle-desc">Alert fires when you've used 80% of your daily trade limit.</div>
+        </div>
+        <span class="badge badge-green">Active</span>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">🚫 No Gamification</div>
+          <div class="toggle-desc">No streaks, no push nudges, no "trade now" prompts. Trade when you decide to.</div>
+        </div>
+        <span class="badge badge-green">Active</span>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">🛑 Auto Stop-Loss</div>
+          <div class="toggle-desc">Stop-loss is auto-applied at max trade loss level on every order.</div>
+        </div>
+        <span class="badge badge-green">Active</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARGIN CALCULATOR -->
+  <div class="full-card">
+    <h2>💰 Margin Calculator — Check Before You Trade</h2>
+    <p style="color:#64748b;font-size:13px;margin-bottom:16px;">Enter legs below to see estimated margin required before placing any order.</p>
+    <div id="marginLegs"></div>
+    <button onclick="addMarginLeg()" style="padding:7px 14px;background:#1e293b;border:1px solid #334155;border-radius:6px;color:white;cursor:pointer;font-size:13px;margin-bottom:14px;">+ Add Leg</button>
+    <button onclick="calcMargin()" style="padding:7px 14px;background:#22c55e;border:none;border-radius:6px;color:white;cursor:pointer;font-size:13px;margin-left:8px;font-weight:600;">Calculate Margin</button>
+    <div id="marginResult" style="display:none;margin-top:16px;">
+      <div style="background:#0f172a;border:1px solid #1e293b;border-radius:9px;padding:16px;">
+        <div style="font-size:14px;color:#94a3b8;margin-bottom:10px;">Margin Breakdown</div>
+        <div id="marginBreakdown"></div>
+        <div style="border-top:1px solid #1e293b;margin-top:12px;padding-top:12px;display:flex;justify-content:space-between;">
+          <b style="font-size:15px;">Total Margin Required</b>
+          <b style="font-size:18px;color:#f59e0b;" id="marginTotal">₹0</b>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function addMarginLeg(){
+  document.getElementById('marginLegs').insertAdjacentHTML('beforeend',`
+    <div style="display:grid;grid-template-columns:repeat(5,1fr) auto;gap:8px;margin-bottom:8px;align-items:end;">
+      <div><label style="font-size:11px;color:#64748b">Type</label>
+        <select class="ml-type" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:6px;">
+          <option>CALL</option><option>PUT</option></select></div>
+      <div><label style="font-size:11px;color:#64748b">Position</label>
+        <select class="ml-pos" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:6px;">
+          <option>BUY</option><option>SELL</option></select></div>
+      <div><label style="font-size:11px;color:#64748b">Strike</label>
+        <input type="number" class="ml-strike" placeholder="18000" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:6px;"></div>
+      <div><label style="font-size:11px;color:#64748b">Premium</label>
+        <input type="number" class="ml-prem" placeholder="50" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:6px;"></div>
+      <div><label style="font-size:11px;color:#64748b">Qty (lots)</label>
+        <input type="number" class="ml-qty" value="1" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:6px;"></div>
+      <button onclick="this.parentElement.remove()" style="padding:8px 10px;background:#ef4444;border:none;border-radius:6px;color:white;cursor:pointer;font-size:12px;align-self:end;">✕</button>
+    </div>`);
+}
+
+async function calcMargin(){
+  let legs=[];
+  document.querySelectorAll('#marginLegs > div').forEach(row=>{
+    legs.push({
+      type: row.querySelector('.ml-type').value,
+      position: row.querySelector('.ml-pos').value,
+      strike: row.querySelector('.ml-strike').value||'0',
+      premium: row.querySelector('.ml-prem').value||'0',
+      quantity: row.querySelector('.ml-qty').value||'1'
+    });
+  });
+  if(!legs.length){alert('Add at least one leg');return;}
+  let r=await fetch('/api/margin_estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({legs})});
+  let d=await r.json();
+  document.getElementById('marginResult').style.display='block';
+  document.getElementById('marginTotal').textContent='₹'+d.total_margin.toLocaleString();
+  document.getElementById('marginBreakdown').innerHTML=d.breakdown.map(b=>`
+    <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #1e293b;font-size:13px;">
+      <span style="color:#94a3b8;">Leg ${b.leg}: ${b.position} ${b.type} @ ₹${b.strike}</span>
+      <span style="color:#f59e0b;font-weight:600;">₹${b.margin.toLocaleString()}</span>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>

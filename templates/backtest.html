@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Strategy Backtester</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;}
+.nav-links a:hover{color:white;}
+.container{padding:26px 30px;}
+h1{font-size:22px;margin-bottom:6px;}
+.sub{color:#64748b;font-size:14px;margin-bottom:24px;}
+.layout{display:grid;grid-template-columns:300px 1fr;gap:22px;}
+.panel{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:20px;}
+.panel h2{font-size:15px;font-weight:600;margin-bottom:16px;}
+.form-group{margin-bottom:14px;}
+label{display:block;font-size:12px;color:#94a3b8;margin-bottom:5px;}
+select,input{width:100%;padding:9px 11px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:white;font-size:13px;}
+select:focus,input:focus{outline:none;border-color:#22c55e;}
+.run-btn{width:100%;padding:12px;background:#22c55e;border:none;border-radius:8px;color:white;font-size:14px;font-weight:700;cursor:pointer;}
+.run-btn:hover{background:#16a34a;}
+.run-btn:disabled{background:#1e293b;color:#64748b;cursor:not-allowed;}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+.s-card{background:#0f172a;border:1px solid #1e293b;border-radius:9px;padding:12px 14px;}
+.s-label{font-size:11px;color:#64748b;margin-bottom:4px;}
+.s-val{font-size:18px;font-weight:600;}
+.s-val.g{color:#22c55e;}.s-val.r{color:#ef4444;}.s-val.a{color:#f59e0b;}
+.chart-box{background:#0f172a;border:1px solid #1e293b;border-radius:9px;padding:16px;margin-bottom:16px;}
+.chart-box h3{font-size:13px;color:#94a3b8;margin-bottom:12px;}
+table{width:100%;border-collapse:collapse;}
+th{background:#1e293b;padding:8px 10px;text-align:left;font-size:11px;color:#94a3b8;}
+td{padding:8px 10px;border-bottom:1px solid #1e293b;font-size:12px;}
+tr:hover td{background:#0d1a2e;}
+.g{color:#22c55e;}.r{color:#ef4444;}
+.loader{display:none;text-align:center;padding:40px;color:#64748b;}
+.loader.show{display:block;}
+.results{display:none;}
+.results.show{display:block;}
+.tip-box{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#94a3b8;line-height:1.6;}
+.tip-box b{color:#e2e8f0;}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/strategy">Strategies</a>
+    <a href="/risk-settings">Risk Settings</a>
+  </div>
+</nav>
+
+<div class="container">
+  <h1>📅 Strategy Backtester</h1>
+  <div class="sub">Simulate any strategy on historical price data. See win rate, drawdown, and profit factor before risking real capital.</div>
+
+  <div class="layout">
+    <!-- CONFIG PANEL -->
+    <div>
+      <div class="panel">
+        <h2>⚙️ Backtest Configuration</h2>
+        <div class="form-group">
+          <label>Symbol</label>
+          <select id="btSymbol">
+            {% for s in symbols %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Strategy</label>
+          <select id="btStrategy" onchange="updateStratDesc()">
+            <option value="straddle">Straddle (Buy Both)</option>
+            <option value="strangle">Strangle</option>
+            <option value="iron_condor">Iron Condor</option>
+            <option value="bull_call">Bull Call Spread</option>
+            <option value="covered_call">Covered Call</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Start Date</label>
+          <input type="date" id="btStart" value="2024-01-01">
+        </div>
+        <div class="form-group">
+          <label>End Date</label>
+          <input type="date" id="btEnd" value="2024-12-31">
+        </div>
+        <div class="form-group">
+          <label>Premium per leg (₹)</label>
+          <input type="number" id="btPremium" value="50" min="5" max="500">
+        </div>
+        <button class="run-btn" onclick="runBacktest()" id="runBtn">▶ Run Backtest</button>
+      </div>
+
+      <div class="tip-box" id="stratDesc" style="margin-top:14px;">
+        <b>Straddle:</b> Buy a call AND put at the same strike. Profits when the price moves sharply in either direction. Best before big news events.
+      </div>
+    </div>
+
+    <!-- RESULTS PANEL -->
+    <div>
+      <div class="loader" id="loader">⏳ Running simulation...</div>
+
+      <div class="results" id="results">
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div class="chart-box">
+          <h3>Equity Curve — Cumulative P&L over time</h3>
+          <div style="position:relative;height:240px;">
+            <canvas id="equityChart" role="img" aria-label="Equity curve showing cumulative P&L">Equity curve</canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 style="font-size:14px;margin-bottom:12px;">Last 20 Trades</h3>
+          <table>
+            <thead><tr><th>Date</th><th>Entry Price</th><th>Expiry Price</th><th>P&L</th></tr></thead>
+            <tbody id="tradeTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let equityChart;
+const stratDescs = {
+  straddle: "<b>Straddle:</b> Buy a call AND put at the same strike. Profits when price moves sharply in either direction. Best before big news events.",
+  strangle: "<b>Strangle:</b> Buy out-of-the-money call and put. Cheaper than a straddle but needs a bigger move to profit.",
+  iron_condor: "<b>Iron Condor:</b> Sell a call spread AND put spread. Earns premium when the market stays in a range. Loses if price breaks out.",
+  bull_call: "<b>Bull Call Spread:</b> Buy lower strike call, sell higher strike call. Limited profit AND limited loss. Best for mild bullish outlook.",
+  covered_call: "<b>Covered Call:</b> Own the stock and sell a call on it. Earns extra income but caps your upside."
+};
+
+function updateStratDesc(){
+  let s = document.getElementById('btStrategy').value;
+  document.getElementById('stratDesc').innerHTML = stratDescs[s] || '';
+}
+
+async function runBacktest(){
+  let btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.textContent = '⏳ Running...';
+  document.getElementById('loader').classList.add('show');
+  document.getElementById('results').classList.remove('show');
+
+  let payload = {
+    symbol: document.getElementById('btSymbol').value,
+    strategy: document.getElementById('btStrategy').value,
+    start_date: document.getElementById('btStart').value,
+    end_date: document.getElementById('btEnd').value,
+    premium: document.getElementById('btPremium').value
+  };
+
+  try{
+    let r = await fetch('/api/backtest', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    let d = await r.json();
+    if(d.error){alert(d.error);return;}
+    renderResults(d);
+  } catch(e){ alert('Error running backtest'); console.error(e); }
+  finally{ btn.disabled=false; btn.textContent='▶ Run Backtest'; document.getElementById('loader').classList.remove('show'); }
+}
+
+function renderResults(d){
+  let s = d.stats;
+  let sgc = document.getElementById('statsGrid');
+  sgc.innerHTML = `
+    <div class="s-card"><div class="s-label">Total P&L</div><div class="s-val ${s.total_pnl>=0?'g':'r'}">₹${s.total_pnl}</div></div>
+    <div class="s-card"><div class="s-label">Win Rate</div><div class="s-val ${s.win_rate>=50?'g':'r'}">${s.win_rate}%</div></div>
+    <div class="s-card"><div class="s-label">Total Trades</div><div class="s-val">${s.total_trades}</div></div>
+    <div class="s-card"><div class="s-label">Max Drawdown</div><div class="s-val r">₹${s.max_drawdown}</div></div>
+    <div class="s-card"><div class="s-label">Avg Win</div><div class="s-val g">₹${s.avg_win}</div></div>
+    <div class="s-card"><div class="s-label">Avg Loss</div><div class="s-val r">₹${s.avg_loss}</div></div>
+    <div class="s-card"><div class="s-label">Profit Factor</div><div class="s-val ${s.profit_factor>=1?'g':'r'}">${s.profit_factor}</div></div>
+    <div class="s-card"><div class="s-label">Max Consec. Losses</div><div class="s-val a">${s.max_consec_losses}</div></div>`;
+
+  // Equity curve
+  let labels = d.equity_curve.map(e=>e.date);
+  let eqData = d.equity_curve.map(e=>e.equity);
+  if(equityChart) equityChart.destroy();
+  equityChart = new Chart(document.getElementById('equityChart'), {
+    type: 'line',
+    data: { labels, datasets: [{
+      label: 'Equity', data: eqData, borderColor: '#22c55e',
+      backgroundColor: 'rgba(34,197,94,0.1)', fill:true, borderWidth:2, pointRadius:0, tension:0.3
+    }]},
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{ticks:{color:'#64748b',maxTicksLimit:8}, grid:{color:'#1e293b'}},
+               y:{ticks:{color:'#64748b'}, grid:{color:'#1e293b'}} }
+    }
+  });
+
+  // Trade table
+  let tb = document.getElementById('tradeTable');
+  tb.innerHTML = d.trades.map(t=>`
+    <tr>
+      <td>${t.date}</td>
+      <td>₹${t.entry}</td>
+      <td>₹${t.expiry}</td>
+      <td class="${t.pnl>=0?'g':'r'}">${t.pnl>=0?'+':''}₹${t.pnl}</td>
+    </tr>`).join('');
+
+  document.getElementById('results').classList.add('show');
+}
+</script>
+</body>
+</html>

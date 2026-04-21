@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ symbol }} — TradeX</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+    nav{background:#020617;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;position:sticky;top:0;z-index:100;}
+    .nav-brand{font-weight:700;font-size:18px;color:#22c55e;}
+    .nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;}
+    .nav-links a:hover{color:white;}
+    .container{padding:24px 28px;max-width:1300px;margin:0 auto;}
+
+    /* ─── Header ─── */
+    .stock-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;}
+    .symbol-block{}
+    .symbol-name{font-size:28px;font-weight:800;letter-spacing:-1px;}
+    .symbol-sub{color:#64748b;font-size:13px;margin-top:3px;}
+    .price-block{text-align:right;}
+    .current-price{font-size:38px;font-weight:700;transition:color .3s;}
+    .price-change{font-size:16px;font-weight:600;margin-top:4px;}
+    .price-up{color:#22c55e;}
+    .price-down{color:#ef4444;}
+
+    /* ─── Stats ─── */
+    .stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:22px;}
+    .s-card{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:14px;}
+    .s-lbl{font-size:11px;color:#64748b;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+    .s-val{font-size:18px;font-weight:600;}
+
+    /* ─── Main layout ─── */
+    .main-grid{display:grid;grid-template-columns:1fr 340px;gap:20px;}
+
+    /* ─── Chart ─── */
+    .chart-card{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:20px;}
+    .chart-card h2{font-size:14px;color:#94a3b8;margin-bottom:14px;}
+    .chart-wrap{position:relative;height:300px;}
+    .chart-tabs{display:flex;gap:6px;margin-bottom:16px;}
+    .chart-tab{padding:5px 14px;border-radius:6px;border:1px solid #334155;background:transparent;color:#94a3b8;cursor:pointer;font-size:12px;}
+    .chart-tab.active{background:#1e293b;color:white;border-color:#22c55e;}
+
+    /* ─── Order panel ─── */
+    .order-panel{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:20px;}
+    .order-panel h2{font-size:15px;font-weight:600;margin-bottom:16px;}
+
+    /* Tab switcher */
+    .order-tabs{display:flex;background:#0f172a;border-radius:8px;padding:3px;margin-bottom:18px;}
+    .order-tab{flex:1;padding:9px;border:none;border-radius:6px;background:transparent;color:#64748b;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;}
+    .order-tab.active-buy{background:#22c55e;color:white;}
+    .order-tab.active-sell{background:#ef4444;color:white;}
+
+    /* Form */
+    .form-group{margin-bottom:14px;}
+    label{display:block;font-size:11px;color:#94a3b8;margin-bottom:5px;}
+    input,select{width:100%;padding:10px 12px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:white;font-size:13px;}
+    input:focus,select:focus{outline:none;border-color:#22c55e;}
+
+    /* Order summary box */
+    .order-summary{background:#0a1320;border:1px solid #1e293b;border-radius:9px;padding:14px;margin-bottom:14px;}
+    .order-summary-row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #1e293b;}
+    .order-summary-row:last-child{border:none;padding-top:10px;}
+    .order-summary-row.total{font-size:15px;font-weight:700;}
+    .order-summary-lbl{color:#64748b;}
+
+    /* Slider */
+    .qty-slider{width:100%;margin:8px 0;}
+    input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:2px;background:#1e293b;border:none;padding:0;}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#22c55e;cursor:pointer;}
+
+    /* CTA */
+    .cta-buy{width:100%;padding:14px;background:#22c55e;border:none;border-radius:8px;color:white;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;}
+    .cta-buy:hover{background:#16a34a;}
+    .cta-sell{width:100%;padding:14px;background:#ef4444;border:none;border-radius:8px;color:white;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;}
+    .cta-sell:hover{background:#dc2626;}
+    .cta-options{width:100%;padding:10px;background:transparent;border:1px solid #3b82f6;border-radius:8px;color:#3b82f6;font-size:13px;font-weight:600;cursor:pointer;margin-top:8px;transition:.2s;}
+    .cta-options:hover{background:#3b82f6;color:white;}
+
+    /* Discipline warning */
+    .disc-warn{background:#300;border:1px solid #ef4444;border-radius:8px;padding:10px 12px;font-size:12px;color:#fca5a5;margin-bottom:12px;display:none;}
+    .disc-warn.show{display:block;}
+
+    /* Tags */
+    .g{color:#22c55e;}.r{color:#ef4444;}.a{color:#f59e0b;}
+
+    /* ─── Confirm Modal ─── */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center;}
+    .modal-overlay.open{display:flex;}
+    .modal{background:#020617;border:1px solid #1e293b;border-radius:14px;padding:28px;width:420px;max-width:92vw;}
+    .modal-icon{font-size:36px;text-align:center;margin-bottom:10px;}
+    .modal h3{font-size:18px;text-align:center;margin-bottom:6px;}
+    .modal-sub{color:#64748b;text-align:center;font-size:13px;margin-bottom:20px;}
+    .modal-detail-row{display:flex;justify-content:space-between;padding:9px 12px;font-size:13px;border-radius:6px;}
+    .modal-detail-row:nth-child(odd){background:#0a1320;}
+    .modal-detail-lbl{color:#64748b;}
+    .modal-total{display:flex;justify-content:space-between;padding:12px;background:#0d2a1a;border-radius:8px;margin-top:10px;font-size:15px;font-weight:700;}
+    .modal-actions{display:flex;gap:10px;margin-top:18px;}
+    .modal-cancel{flex:1;padding:12px;background:transparent;border:1px solid #334155;border-radius:7px;color:#94a3b8;font-size:14px;cursor:pointer;}
+    .modal-cancel:hover{background:#1e293b;}
+    .modal-confirm-buy{flex:1;padding:12px;background:#22c55e;border:none;border-radius:7px;color:white;font-size:14px;font-weight:700;cursor:pointer;}
+    .modal-confirm-buy:hover{background:#16a34a;}
+    .modal-confirm-sell{flex:1;padding:12px;background:#ef4444;border:none;border-radius:7px;color:white;font-size:14px;font-weight:700;cursor:pointer;}
+    .modal-confirm-sell:hover{background:#dc2626;}
+
+    /* ─── Toast ─── */
+    .toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:9px;font-size:13px;font-weight:600;z-index:1000;transform:translateY(100px);transition:.3s;opacity:0;}
+    .toast.show{transform:translateY(0);opacity:1;}
+    .toast-success{background:#0d2a1a;border:1px solid #22c55e;color:#22c55e;}
+    .toast-error{background:#300;border:1px solid #ef4444;color:#ef4444;}
+    </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/portfolio">Portfolio</a>
+    <a href="/options">Option Chain</a>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- ─── Stock Header ─── -->
+  <div class="stock-header">
+    <div class="symbol-block">
+      <div class="symbol-name">{{ symbol }}</div>
+      <div class="symbol-sub" id="symbolDesc">Live simulated price · Paper Trading</div>
+    </div>
+    <div class="price-block">
+      <div class="current-price" id="livePrice">₹{{ price }}</div>
+      <div class="price-change" id="priceChange">— (—%)</div>
+    </div>
+  </div>
+
+  <!-- ─── Stats Row ─── -->
+  <div class="stats-row">
+    <div class="s-card">
+      <div class="s-lbl">Open</div>
+      <div class="s-val" id="openPrice">—</div>
+    </div>
+    <div class="s-card">
+      <div class="s-lbl">High</div>
+      <div class="s-val g" id="highPrice">—</div>
+    </div>
+    <div class="s-card">
+      <div class="s-lbl">Low</div>
+      <div class="s-val r" id="lowPrice">—</div>
+    </div>
+    <div class="s-card">
+      <div class="s-lbl">Volume</div>
+      <div class="s-val" id="volume">—</div>
+    </div>
+    <div class="s-card">
+      <div class="s-lbl">Session Change</div>
+      <div class="s-val" id="sessionChg">—</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- ─── Chart ─── -->
+    <div>
+      <div class="chart-card">
+        <div class="chart-tabs">
+          <button class="chart-tab active" onclick="setRange(40)">Live</button>
+          <button class="chart-tab" onclick="setRange(100)">Extended</button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="priceChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Order Panel ─── -->
+    <div>
+      <div class="order-panel">
+        <h2>Place Order</h2>
+
+        <!-- Discipline warning -->
+        <div class="disc-warn" id="discWarn"></div>
+
+        <!-- Buy / Sell tabs -->
+        <div class="order-tabs">
+          <button class="order-tab active-buy" id="tabBuy" onclick="setOrderType('BUY')">Buy</button>
+          <button class="order-tab" id="tabSell" onclick="setOrderType('SELL')">Sell</button>
+        </div>
+
+        <!-- Quantity -->
+        <div class="form-group">
+          <label>Quantity (shares)</label>
+          <input type="number" id="ordQty" value="1" min="1" max="1000" oninput="updateSummary()">
+          <input type="range" class="qty-slider" id="qtySlider" min="1" max="100" value="1" oninput="document.getElementById('ordQty').value=this.value;updateSummary()">
+        </div>
+
+        <!-- Order Type -->
+        <div class="form-group">
+          <label>Order Type</label>
+          <select id="orderType" onchange="updateSummary()">
+            <option value="market">Market Order (instant at current price)</option>
+            <option value="limit">Limit Order (set your target price)</option>
+          </select>
+        </div>
+
+        <!-- Limit Price (shown only for limit) -->
+        <div class="form-group" id="limitPriceGroup" style="display:none;">
+          <label>Limit Price (₹)</label>
+          <input type="number" id="limitPrice" placeholder="Enter target price" oninput="updateSummary()">
+        </div>
+
+        <!-- Stop Loss -->
+        <div class="form-group">
+          <label>Stop Loss (₹) <span style="color:#64748b;font-size:10px;">— Auto closes trade at this price</span></label>
+          <input type="number" id="stopLoss" placeholder="e.g. 145 (optional)" oninput="updateSummary()">
+        </div>
+
+        <!-- Order Summary Box (Robinhood-style) -->
+        <div class="order-summary" id="orderSummary">
+          <div class="order-summary-row">
+            <span class="order-summary-lbl">Market Price</span>
+            <span id="sumPrice">—</span>
+          </div>
+          <div class="order-summary-row">
+            <span class="order-summary-lbl">Quantity</span>
+            <span id="sumQty">1 share</span>
+          </div>
+          <div class="order-summary-row">
+            <span class="order-summary-lbl">Stop Loss</span>
+            <span id="sumSL" class="r">None</span>
+          </div>
+          <div class="order-summary-row">
+            <span class="order-summary-lbl">Max Loss</span>
+            <span id="sumMaxLoss" class="r">—</span>
+          </div>
+          <div class="order-summary-row total">
+            <span>Estimated Cost</span>
+            <span id="sumTotal" class="a">—</span>
+          </div>
+        </div>
+
+        <button class="cta-buy" id="placeCTA" onclick="openConfirm()">Buy {{ symbol }}</button>
+        <a href="/trade-options/{{ symbol }}">
+          <button class="cta-options">Trade Options Instead →</button>
+        </a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ─── CONFIRM ORDER MODAL ─── -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <div class="modal-icon" id="confirmIcon">✅</div>
+    <h3 id="confirmTitle">Confirm Buy Order</h3>
+    <div class="modal-sub">Review your order before confirming. This is a paper trade — no real money involved.</div>
+    <div id="confirmDetails"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="document.getElementById('confirmModal').classList.remove('open')">Cancel</button>
+      <button class="modal-confirm-buy" id="confirmBtn" onclick="placeOrder()">Confirm Buy</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div class="toast" id="toast"></div>
+
+<script>
+const symbol = '{{ symbol }}';
+let prices = [];
+let labels = [];
+let highPrice = null, lowPrice = null, openPrice = null;
+let currentPrice = {{ price }};
+let orderSide = 'BUY';
+let chart;
+let maxPoints = 40;
+
+// ─── Helpers ───
+function fmt(n){ return parseFloat(n).toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+// ─── Chart ───
+function initChart(){
+  chart = new Chart(document.getElementById('priceChart').getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets: [{
+      data: prices, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.08)',
+      fill: true, borderWidth: 2.5, pointRadius: 0, tension: 0.3
+    }]},
+    options:{
+      responsive: true, maintainAspectRatio: false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{color:'#1e293b'}, ticks:{color:'#64748b',maxTicksLimit:6} },
+        y:{ grid:{color:'#1e293b'}, ticks:{color:'#64748b'} }
+      }
+    }
+  });
+}
+
+function setRange(n){ maxPoints = n; }
+
+// ─── Live price fetch ───
+async function fetchPrice(){
+  try{
+    const r = await fetch('/api/prices');
+    const data = await r.json();
+    const price = data[symbol];
+    if(!price) return;
+
+    currentPrice = price;
+    if(openPrice === null) openPrice = price;
+    if(highPrice === null || price > highPrice) highPrice = price;
+    if(lowPrice  === null || price < lowPrice)  lowPrice  = price;
+
+    // Update header
+    const prev = prices[prices.length-1] || price;
+    const chg  = price - openPrice;
+    const pct  = ((chg / openPrice) * 100).toFixed(2);
+
+    document.getElementById('livePrice').textContent = '₹'+fmt(price);
+    document.getElementById('livePrice').style.color = price >= prev ? '#22c55e' : '#ef4444';
+
+    const chgEl = document.getElementById('priceChange');
+    chgEl.textContent = `${chg>=0?'+':''}₹${fmt(chg)} (${chg>=0?'+':''}${pct}%)`;
+    chgEl.className = 'price-change ' + (chg>=0?'price-up':'price-down');
+
+    // Stats
+    document.getElementById('openPrice').textContent = '₹'+fmt(openPrice);
+    document.getElementById('highPrice').textContent = '₹'+fmt(highPrice);
+    document.getElementById('lowPrice').textContent  = '₹'+fmt(lowPrice);
+    document.getElementById('volume').textContent    = Math.floor(Math.random()*900000+100000).toLocaleString();
+    document.getElementById('sessionChg').textContent = `${chg>=0?'+':''}${pct}%`;
+    document.getElementById('sessionChg').className = chg>=0?'s-val g':'s-val r';
+
+    // Chart
+    labels.push(new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+    prices.push(price);
+    if(prices.length > maxPoints){ prices.shift(); labels.shift(); }
+
+    // Update chart border color based on trend
+    const startP = prices[0] || price;
+    chart.data.datasets[0].borderColor     = price >= startP ? '#22c55e' : '#ef4444';
+    chart.data.datasets[0].backgroundColor = price >= startP ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)';
+    chart.data.labels   = labels;
+    chart.data.datasets[0].data = prices;
+    chart.update('none');
+
+    updateSummary();
+  } catch(e){ console.error(e); }
+}
+
+// ─── Order Type Toggle ───
+function setOrderType(side){
+  orderSide = side;
+  document.getElementById('tabBuy').className  = 'order-tab ' + (side==='BUY'?'active-buy':'');
+  document.getElementById('tabSell').className = 'order-tab ' + (side==='SELL'?'active-sell':'');
+  const cta = document.getElementById('placeCTA');
+  cta.textContent = (side==='BUY'?'Buy ':'Sell ') + symbol;
+  cta.className = side==='BUY'?'cta-buy':'cta-sell';
+  updateSummary();
+}
+
+// ─── Limit price toggle ───
+document.getElementById('orderType').addEventListener('change', function(){
+  document.getElementById('limitPriceGroup').style.display = this.value==='limit'?'block':'none';
+  updateSummary();
+});
+
+// ─── Update Order Summary (like Robinhood) ───
+function updateSummary(){
+  const qty  = parseInt(document.getElementById('ordQty').value)||1;
+  const sl   = parseFloat(document.getElementById('stopLoss').value)||null;
+  const isLimit = document.getElementById('orderType').value==='limit';
+  const limitP  = isLimit ? parseFloat(document.getElementById('limitPrice').value)||currentPrice : currentPrice;
+  const execPrice = limitP;
+  const total = execPrice * qty;
+  const maxLoss = sl ? Math.abs(execPrice - sl) * qty : execPrice * qty;
+
+  document.getElementById('sumPrice').textContent = '₹'+fmt(execPrice);
+  document.getElementById('sumQty').textContent   = qty + ' share' + (qty>1?'s':'');
+  document.getElementById('sumSL').textContent    = sl ? '₹'+fmt(sl) : 'None set';
+  document.getElementById('sumMaxLoss').textContent = '₹'+fmt(maxLoss);
+  document.getElementById('sumTotal').textContent  = '₹'+fmt(total);
+
+  // Sync slider
+  document.getElementById('qtySlider').value = Math.min(qty, 100);
+}
+
+// ─── Open Confirm Modal ───
+async function openConfirm(){
+  // Check discipline first
+  const ds = await fetch('/api/discipline_status');
+  const dd = await ds.json();
+  const wEl = document.getElementById('discWarn');
+  if(dd.locked){
+    wEl.textContent = '🔒 Trading locked — daily loss or trade limit hit.';
+    wEl.classList.add('show');
+    return;
+  }
+  if(dd.cooldown_secs > 0){
+    wEl.textContent = `⏸ Cooldown active — ${dd.cooldown_secs}s remaining.`;
+    wEl.classList.add('show');
+    return;
+  }
+  wEl.classList.remove('show');
+
+  const qty   = parseInt(document.getElementById('ordQty').value)||1;
+  const sl    = parseFloat(document.getElementById('stopLoss').value)||null;
+  const isLimit = document.getElementById('orderType').value==='limit';
+  const limitP  = isLimit ? parseFloat(document.getElementById('limitPrice').value)||currentPrice : currentPrice;
+  const total = (limitP * qty).toFixed(2);
+  const maxLoss = sl ? (Math.abs(limitP - sl) * qty).toFixed(2) : 'N/A';
+
+  document.getElementById('confirmIcon').textContent = orderSide==='BUY' ? '🟢' : '🔴';
+  document.getElementById('confirmTitle').textContent = `Confirm ${orderSide} Order — ${symbol}`;
+  document.getElementById('confirmBtn').textContent = `Confirm ${orderSide}`;
+  document.getElementById('confirmBtn').className = orderSide==='BUY'?'modal-confirm-buy':'modal-confirm-sell';
+
+  document.getElementById('confirmDetails').innerHTML = `
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Symbol</span><b>${symbol}</b></div>
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Action</span><b>${orderSide}</b></div>
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Quantity</span><b>${qty} share${qty>1?'s':''}</b></div>
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Order Type</span><b>${isLimit?'Limit':'Market'}</b></div>
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Exec. Price</span><b>₹${fmt(limitP)}</b></div>
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Stop Loss</span><b>${sl?'₹'+fmt(sl):'None'}</b></div>
+    <div class="modal-detail-row"><span class="modal-detail-lbl">Max Loss Risk</span><b style="color:#ef4444">${sl?'₹'+fmt(maxLoss):'No limit set'}</b></div>
+    <div class="modal-total"><span>Total Estimated Value</span><span style="color:#f59e0b">₹${fmt(total)}</span></div>`;
+
+  document.getElementById('confirmModal').classList.add('open');
+}
+
+// ─── Actually place order ───
+async function placeOrder(){
+  const qty = parseInt(document.getElementById('ordQty').value)||1;
+  const sl  = document.getElementById('stopLoss').value;
+  try{
+    const r = await fetch('/api/place_trade', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ symbol, action: orderSide, quantity: qty, stop_loss: sl||null })
+    });
+    const d = await r.json();
+    document.getElementById('confirmModal').classList.remove('open');
+    if(d.error){
+      showToast(d.error, 'error');
+      document.getElementById('discWarn').textContent = '⚠️ '+d.error;
+      document.getElementById('discWarn').classList.add('show');
+    } else {
+      showToast(`${orderSide} order placed — ₹${fmt(currentPrice)} × ${qty}`, 'success');
+    }
+  } catch(e){ showToast('Error placing order', 'error'); }
+}
+
+// ─── Toast ───
+function showToast(msg, type='success'){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${type} show`;
+  setTimeout(() => t.className = `toast toast-${type}`, 3500);
+}
+
+// ─── Backdrop close ───
+document.getElementById('confirmModal').addEventListener('click', e => {
+  if(e.target===document.getElementById('confirmModal'))
+    document.getElementById('confirmModal').classList.remove('open');
+});
+
+// ─── Init ───
+initChart();
+fetchPrice();
+setInterval(fetchPrice, 2000);
+updateSummary();
+</script>
+</body>
+</html>

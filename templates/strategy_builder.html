@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Strategy Builder</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;}
+.nav-links a:hover{color:white;}
+.container{padding:22px 28px;}
+h1{font-size:22px;margin-bottom:4px;}
+.sub{color:#64748b;font-size:13px;margin-bottom:20px;}
+/* TEMPLATES */
+.templates{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+.tpl-btn{padding:7px 16px;border:1px solid #334155;border-radius:20px;background:transparent;color:#94a3b8;cursor:pointer;font-size:12px;font-weight:600;transition:.2s;}
+.tpl-btn:hover{background:#1e293b;color:white;border-color:#22c55e;}
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:380px 1fr;gap:22px;}
+/* LEFT */
+.panel{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:18px;}
+.panel h2{font-size:14px;font-weight:600;margin-bottom:14px;}
+.leg{border:1px solid #1e293b;border-radius:8px;padding:12px;margin-bottom:10px;background:#0a1320;}
+.leg-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.leg-title{font-size:12px;font-weight:600;color:#94a3b8;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+select,input[type=number]{width:100%;padding:8px 9px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:white;font-size:12px;}
+select:focus,input:focus{outline:none;border-color:#22c55e;}
+.leg-label{font-size:10px;color:#64748b;margin-bottom:3px;}
+.btn-row{display:flex;gap:8px;margin-top:14px;}
+.btn{padding:9px 16px;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;transition:.2s;}
+.btn-add{background:#1e293b;color:white;border:1px solid #334155;}
+.btn-add:hover{background:#334155;}
+.btn-calc{background:#3b82f6;color:white;}
+.btn-calc:hover{background:#2563eb;}
+.btn-save{background:#f59e0b;color:#0f172a;}
+.btn-save:hover{background:#d97706;}
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.m-card{background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:12px;}
+.m-lbl{font-size:11px;color:#64748b;margin-bottom:3px;}
+.m-val{font-size:16px;font-weight:700;}
+.m-val.g{color:#22c55e;}.m-val.r{color:#ef4444;}.m-val.a{color:#f59e0b;}
+/* EXPLANATION */
+.explain-box{background:#0a1a2e;border:1px solid #1e3a5a;border-radius:9px;padding:14px;margin-bottom:14px;font-size:12px;color:#93c5fd;line-height:1.7;}
+.explain-box b{color:#38bdf8;}
+/* MARGIN */
+.margin-box{background:#1f1800;border:1px solid #f59e0b;border-radius:9px;padding:12px;margin-top:12px;font-size:12px;}
+.margin-box b{color:#fbbf24;}
+/* CHART */
+.chart-box{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:18px;}
+.chart-box h2{font-size:14px;margin-bottom:14px;}
+canvas{height:360px!important;}
+/* Beginner mode */
+body.bm .adv{display:none!important;}
+</style>
+</head>
+<body class="{{ 'bm' if user.ui_mode=='beginner' }}" id="mainBody">
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/strategy">Strategies</a>
+    <a href="/backtest">Backtest</a>
+  </div>
+</nav>
+
+<div class="container">
+  <h1>🏗️ Options Strategy Builder</h1>
+  <div class="sub">Build custom strategies or start from a template. See payoff, margin required, and plain-English explanation.</div>
+
+  <!-- TEMPLATES -->
+  <div>
+    <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Quick Templates:</div>
+    <div class="templates">
+      <button class="tpl-btn" onclick="loadTemplate('straddle')">Straddle</button>
+      <button class="tpl-btn" onclick="loadTemplate('strangle')">Strangle</button>
+      <button class="tpl-btn" onclick="loadTemplate('iron_condor')">Iron Condor</button>
+      <button class="tpl-btn" onclick="loadTemplate('bull_call')">Bull Call Spread</button>
+      <button class="tpl-btn" onclick="loadTemplate('bear_put')">Bear Put Spread</button>
+      <button class="tpl-btn" onclick="loadTemplate('covered_call')">Covered Call</button>
+      <button class="tpl-btn" onclick="clearLegs()">✕ Clear</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: LEGS + CONTROLS -->
+    <div>
+      <div class="panel">
+        <h2>Strategy Legs</h2>
+        <div id="legs"></div>
+        <div class="btn-row">
+          <button class="btn btn-add" onclick="addLeg()">+ Add Leg</button>
+          <button class="btn btn-calc" onclick="calculateStrategy()">Calculate</button>
+          <button class="btn btn-save" onclick="saveStrategy()">Save</button>
+        </div>
+      </div>
+
+      <!-- PLAIN ENGLISH EXPLANATION -->
+      <div class="explain-box" id="explainBox" style="margin-top:14px;display:none;"></div>
+
+      <!-- MARGIN BOX -->
+      <div class="margin-box" id="marginBox" style="display:none;">
+        <b>💰 Margin Required (estimate):</b> <span id="marginVal">₹0</span>
+        <div id="marginBreakdown" style="margin-top:8px;"></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:6px;">This is an estimate. Actual margin may differ. Check with your broker before live trading.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CHART + METRICS -->
+    <div>
+      <div class="metrics" id="metricsRow">
+        <div class="m-card"><div class="m-lbl">Max Profit</div><div class="m-val g" id="mProfit">--</div></div>
+        <div class="m-card"><div class="m-lbl">Max Loss</div><div class="m-val r" id="mLoss">--</div></div>
+        <div class="m-card"><div class="m-lbl">Breakeven(s)</div><div class="m-val a" id="mBE" style="font-size:13px;">--</div></div>
+      </div>
+
+      <div class="chart-box">
+        <h2>Payoff at Expiry</h2>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let chartInstance = null;
+let autoTimer = null;
+let legCount = 0;
+
+const templates = {
+  straddle: [
+    {type:'CALL',pos:'BUY',strike:'18000',premium:'80',qty:'1'},
+    {type:'PUT', pos:'BUY',strike:'18000',premium:'80',qty:'1'}
+  ],
+  strangle: [
+    {type:'CALL',pos:'BUY',strike:'18100',premium:'50',qty:'1'},
+    {type:'PUT', pos:'BUY',strike:'17900',premium:'50',qty:'1'}
+  ],
+  iron_condor: [
+    {type:'PUT', pos:'SELL',strike:'17950',premium:'40',qty:'1'},
+    {type:'PUT', pos:'BUY', strike:'17900',premium:'20',qty:'1'},
+    {type:'CALL',pos:'SELL',strike:'18050',premium:'40',qty:'1'},
+    {type:'CALL',pos:'BUY', strike:'18100',premium:'20',qty:'1'}
+  ],
+  bull_call: [
+    {type:'CALL',pos:'BUY', strike:'18000',premium:'80',qty:'1'},
+    {type:'CALL',pos:'SELL',strike:'18100',premium:'40',qty:'1'}
+  ],
+  bear_put: [
+    {type:'PUT',pos:'BUY', strike:'18000',premium:'80',qty:'1'},
+    {type:'PUT',pos:'SELL',strike:'17900',premium:'40',qty:'1'}
+  ],
+  covered_call: [
+    {type:'CALL',pos:'SELL',strike:'18100',premium:'60',qty:'1'}
+  ]
+};
+
+const stratExplains = {
+  straddle: `<b>Straddle — "I expect a big move, I don't know which way"</b><br>You buy both a call (profit if market goes up) and a put (profit if market goes down) at the same strike. You make money if the market moves sharply in EITHER direction. You lose if the market stays flat and you pay for both options. Best used before major news events.`,
+  strangle: `<b>Strangle — "Cheaper straddle, needs a bigger move"</b><br>Similar to a straddle but the call and put have different (out-of-the-money) strikes. Cheaper to set up than a straddle, but the market needs to move further to profit. Good when you expect volatility but want to spend less upfront.`,
+  iron_condor: `<b>Iron Condor — "I think the market will stay in a range"</b><br>You collect premium by selling a call spread and a put spread. You profit as long as the market stays between your short strikes at expiry. Your maximum profit is the net premium collected. This is a strategy for calm, range-bound markets.`,
+  bull_call: `<b>Bull Call Spread — "I think the market will go up moderately"</b><br>Buy a lower strike call and sell a higher strike call. Cheaper than buying a call outright because the sold call offsets cost. Your profit is capped at the spread width, and your loss is limited to the net premium paid. Good for a moderate bullish outlook.`,
+  bear_put: `<b>Bear Put Spread — "I think the market will go down moderately"</b><br>Buy a higher strike put and sell a lower strike put. Profits when the market falls. Both profit AND loss are limited. Best for a moderate bearish view without paying for a pure put.`,
+  covered_call: `<b>Covered Call — "I own the stock and want extra income"</b><br>You already own (or simulate owning) the stock and sell a call against it. You collect the premium as income. The downside: if the stock rises above your call strike, your gains are capped. Best in a flat to slightly bullish market.`
+};
+
+function initChart(){
+  const ctx = document.getElementById('chart');
+  chartInstance = new Chart(ctx, {
+    type:'line',
+    data:{ labels:[], datasets:[{
+      label:'P&L', data:[], borderWidth:2.5, pointRadius:0, fill:true,
+      backgroundColor:'rgba(34,197,94,0.12)', borderColor:'#22c55e', tension:0.2
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{color:'#1e293b'}, title:{display:true,text:'Underlying Price',color:'#64748b'}, ticks:{color:'#64748b',maxTicksLimit:10} },
+        y:{ grid:{color:'#1e293b'}, title:{display:true,text:'Profit / Loss (₹)',color:'#64748b'}, ticks:{color:'#64748b'} }
+      }
+    }
+  });
+}
+
+function triggerAuto(){ clearTimeout(autoTimer); autoTimer=setTimeout(calculateStrategy,500); }
+
+function addLeg(defaults={}){
+  legCount++;
+  let id = 'leg_'+legCount;
+  document.getElementById('legs').insertAdjacentHTML('beforeend',`
+    <div class="leg" id="${id}">
+      <div class="leg-header">
+        <span class="leg-title">Leg ${legCount}</span>
+        <button onclick="document.getElementById('${id}').remove();triggerAuto()" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:14px;">✕</button>
+      </div>
+      <div class="row2">
+        <div><div class="leg-label">Option Type</div>
+          <select class="type" onchange="triggerAuto()">
+            <option ${defaults.type==='CALL'?'selected':''}>CALL</option>
+            <option ${defaults.type==='PUT'?'selected':''}>PUT</option>
+          </select></div>
+        <div><div class="leg-label">Buy / Sell</div>
+          <select class="position" onchange="triggerAuto()">
+            <option ${defaults.pos==='BUY'?'selected':''}>BUY</option>
+            <option ${defaults.pos==='SELL'?'selected':''}>SELL</option>
+          </select></div>
+      </div>
+      <div class="row2" style="margin-top:7px;">
+        <div><div class="leg-label">Strike Price</div>
+          <input type="number" class="strike" placeholder="18000" value="${defaults.strike||''}" oninput="triggerAuto()"></div>
+        <div><div class="leg-label">Premium Paid</div>
+          <input type="number" class="premium" placeholder="80" value="${defaults.premium||''}" oninput="triggerAuto()"></div>
+      </div>
+      <div style="margin-top:7px;"><div class="leg-label">Quantity (lots)</div>
+        <input type="number" class="quantity" placeholder="1" value="${defaults.qty||'1'}" oninput="triggerAuto()"></div>
+    </div>`);
+  triggerAuto();
+}
+
+function clearLegs(){ document.getElementById('legs').innerHTML=''; legCount=0; if(chartInstance){chartInstance.data.labels=[];chartInstance.data.datasets[0].data=[];chartInstance.update();} document.getElementById('explainBox').style.display='none'; document.getElementById('marginBox').style.display='none'; }
+
+function loadTemplate(name){
+  clearLegs();
+  (templates[name]||[]).forEach(l=>addLeg(l));
+  let eb = document.getElementById('explainBox');
+  if(stratExplains[name]){ eb.innerHTML=stratExplains[name]; eb.style.display='block'; }
+  else eb.style.display='none';
+  setTimeout(calculateStrategy,200);
+}
+
+function collectLegs(){
+  return [...document.querySelectorAll('.leg')].map(leg=>({
+    type: leg.querySelector('.type').value,
+    position: leg.querySelector('.position').value,
+    strike: leg.querySelector('.strike').value,
+    premium: leg.querySelector('.premium').value,
+    quantity: leg.querySelector('.quantity').value
+  })).filter(l=>l.strike && l.premium && l.quantity);
+}
+
+async function calculateStrategy(){
+  let legs = collectLegs();
+  if(!legs.length) return;
+
+  let r = await fetch('/api/calculate_strategy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({legs})});
+  let d = await r.json();
+
+  // Update chart
+  chartInstance.data.labels = d.spot;
+  chartInstance.data.datasets[0].data = d.pnl;
+  // Color based on pnl
+  chartInstance.data.datasets[0].borderColor = d.max_profit > 0 ? '#22c55e' : '#ef4444';
+  chartInstance.update();
+
+  // Metrics
+  document.getElementById('mProfit').textContent = d.max_profit === 1e9 ? 'Unlimited' : '₹'+d.max_profit;
+  document.getElementById('mLoss').textContent   = d.max_loss === -1e9 ? 'Unlimited' : '₹'+d.max_loss;
+  document.getElementById('mBE').textContent     = d.breakevens.length ? d.breakevens.join(', ') : 'None';
+
+  // Margin
+  let mr = await fetch('/api/margin_estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({legs})});
+  let md = await mr.json();
+  document.getElementById('marginVal').textContent = '₹'+md.total_margin.toLocaleString();
+  document.getElementById('marginBreakdown').innerHTML = md.breakdown.map(b=>`
+    <div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;">
+      <span>Leg ${b.leg}: ${b.position} ${b.type} @ ₹${b.strike}</span>
+      <span style="color:#f59e0b;">₹${b.margin.toLocaleString()}</span>
+    </div>`).join('');
+  document.getElementById('marginBox').style.display='block';
+}
+
+async function saveStrategy(){
+  let legs = collectLegs();
+  if(!legs.length){ alert('Add legs first'); return; }
+  let name = prompt('Name this strategy:');
+  if(!name) return;
+  let r = await fetch('/api/save_strategy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,legs})});
+  let d = await r.json();
+  alert(d.message || d.error);
+}
+
+initChart();
+</script>
+</body>
+</html>

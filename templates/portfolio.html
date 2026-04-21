@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Portfolio — TradeX</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;position:sticky;top:0;z-index:100;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;letter-spacing:-0.5px;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;font-weight:500;}
+.nav-links a:hover{color:white;}
+.container{padding:24px 28px;max-width:1400px;margin:0 auto;}
+
+/* ─── Header ─── */
+.page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;}
+.page-title{font-size:24px;font-weight:700;}
+.page-sub{color:#64748b;font-size:13px;margin-top:3px;}
+.live-badge{display:flex;align-items:center;gap:6px;background:#0d2a1a;border:1px solid #22c55e;border-radius:20px;padding:5px 12px;font-size:12px;color:#22c55e;font-weight:600;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+/* ─── Stats row ─── */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:22px;}
+.s-card{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;}
+.s-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.s-card.green::before{background:#22c55e;}
+.s-card.blue::before{background:#3b82f6;}
+.s-card.amber::before{background:#f59e0b;}
+.s-card.red::before{background:#ef4444;}
+.s-card.purple::before{background:#8b5cf6;}
+.s-lbl{font-size:11px;color:#64748b;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;}
+.s-val{font-size:22px;font-weight:700;}
+.s-sub{font-size:11px;color:#64748b;margin-top:4px;}
+.g{color:#22c55e;}.r{color:#ef4444;}.a{color:#f59e0b;}.b{color:#3b82f6;}.p{color:#8b5cf6;}
+
+/* ─── Two column layout ─── */
+.main-grid{display:grid;grid-template-columns:1fr 360px;gap:20px;margin-bottom:20px;}
+
+/* ─── Open Positions ─── */
+.card{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:20px;margin-bottom:18px;}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.card-title{font-size:15px;font-weight:600;}
+.card-action{font-size:12px;color:#22c55e;text-decoration:none;cursor:pointer;}
+
+/* Position rows */
+.pos-row{background:#0a1320;border:1px solid #1e293b;border-radius:9px;padding:14px 16px;margin-bottom:10px;transition:.2s;}
+.pos-row:hover{border-color:#334155;background:#0d1a2e;}
+.pos-top{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:12px;align-items:center;}
+.pos-symbol{font-size:15px;font-weight:700;min-width:80px;}
+.pos-action-badge{padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700;}
+.badge-buy{background:#0d2a1a;color:#22c55e;border:1px solid #22c55e;}
+.badge-sell{background:#300;color:#ef4444;border:1px solid #ef4444;}
+.pos-col{text-align:right;}
+.pos-col-lbl{font-size:10px;color:#64748b;margin-bottom:2px;}
+.pos-col-val{font-size:14px;font-weight:600;}
+.pos-pnl-bar{margin-top:10px;}
+.pnl-bar-track{height:4px;background:#1e293b;border-radius:2px;overflow:hidden;}
+.pnl-bar-fill{height:4px;border-radius:2px;transition:width .5s;}
+.pnl-bar-info{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:#64748b;}
+
+/* Close btn */
+.close-btn{padding:5px 12px;border-radius:6px;border:1px solid #ef4444;background:transparent;color:#ef4444;font-size:12px;font-weight:600;cursor:pointer;transition:.2s;}
+.close-btn:hover{background:#300;}
+
+/* ─── Equity Chart ─── */
+.chart-wrap{position:relative;height:220px;}
+
+/* ─── Right column ─── */
+.right-col{}
+
+/* Strategies */
+.strat-item{background:#0a1320;border:1px solid #1e293b;border-radius:8px;padding:12px 14px;margin-bottom:9px;cursor:pointer;transition:.2s;}
+.strat-item:hover{border-color:#334155;background:#0d1a2e;}
+.strat-name{font-size:13px;font-weight:600;margin-bottom:4px;}
+.strat-meta{font-size:11px;color:#64748b;}
+.strat-legs{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;}
+.leg-chip{padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;}
+.leg-buy{background:#0d2a1a;color:#22c55e;}
+.leg-sell{background:#300;color:#ef4444;}
+
+/* ─── Trade history ─── */
+table{width:100%;border-collapse:collapse;}
+th{background:#1e293b;padding:9px 12px;text-align:left;font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;}
+td{padding:9px 12px;border-bottom:1px solid #1e293b;font-size:13px;}
+tr:hover td{background:#0d1a2e;}
+.badge{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;}
+.badge-g{background:#0d2a1a;color:#22c55e;}
+.badge-r{background:#300;color:#ef4444;}
+
+/* ─── Empty ─── */
+.empty-state{text-align:center;padding:40px 20px;color:#64748b;}
+.empty-icon{font-size:40px;margin-bottom:12px;}
+.empty-msg{font-size:14px;margin-bottom:16px;}
+.empty-cta{padding:10px 20px;background:#22c55e;border:none;border-radius:7px;color:white;font-size:13px;font-weight:600;cursor:pointer;}
+
+/* ─── Close confirm modal ─── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:none;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:#020617;border:1px solid #1e293b;border-radius:14px;padding:28px;width:400px;max-width:90vw;}
+.modal h3{font-size:17px;margin-bottom:6px;}
+.modal p{color:#94a3b8;font-size:13px;line-height:1.6;margin-bottom:20px;}
+.modal-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1e293b;font-size:13px;}
+.modal-row:last-of-type{border:none;}
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+.modal-cancel{flex:1;padding:11px;background:transparent;border:1px solid #334155;border-radius:7px;color:#94a3b8;font-size:14px;cursor:pointer;}
+.modal-cancel:hover{background:#1e293b;color:white;}
+.modal-confirm{flex:1;padding:11px;background:#ef4444;border:none;border-radius:7px;color:white;font-size:14px;font-weight:600;cursor:pointer;}
+.modal-confirm:hover{background:#dc2626;}
+
+/* ─── Toast ─── */
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:9px;font-size:13px;font-weight:600;z-index:1000;transform:translateY(100px);transition:.3s;opacity:0;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast-success{background:#0d2a1a;border:1px solid #22c55e;color:#22c55e;}
+.toast-error{background:#300;border:1px solid #ef4444;color:#ef4444;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/strategy/builder">+ New Strategy</a>
+    <a href="/backtest">Backtest</a>
+    <a href="/risk-settings">⚙ Risk</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-title">📁 My Portfolio</div>
+      <div class="page-sub">Live P&L updates every 2 seconds based on current market prices</div>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+  </div>
+
+  <!-- ─── STATS ─── -->
+  <div class="stats-row">
+    <div class="s-card green">
+      <div class="s-lbl">Total P&L (All Time)</div>
+      <div class="s-val {{ 'g' if total_pnl >= 0 else 'r' }}" id="totalPnl">₹{{ total_pnl }}</div>
+      <div class="s-sub" id="totalPnlSub">Across all closed trades</div>
+    </div>
+    <div class="s-card blue">
+      <div class="s-lbl">Unrealised P&L (Open)</div>
+      <div class="s-val" id="unrealisedPnl">—</div>
+      <div class="s-sub">From current open positions</div>
+    </div>
+    <div class="s-card purple">
+      <div class="s-lbl">Saved Strategies</div>
+      <div class="s-val">{{ strategies|length }}</div>
+      <div class="s-sub">Ready to trade</div>
+    </div>
+    <div class="s-card amber">
+      <div class="s-lbl">Total Trades</div>
+      <div class="s-val">{{ trades|length }}</div>
+      <div class="s-sub">Lifetime</div>
+    </div>
+    <div class="s-card {{ 'green' if win_rate >= 50 else 'red' }}">
+      <div class="s-lbl">Win Rate</div>
+      <div class="s-val {{ 'g' if win_rate >= 50 else 'r' }}">{{ win_rate }}%</div>
+      <div class="s-sub">{{ wins }} wins / {{ losses }} losses</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div>
+      <!-- ─── OPEN POSITIONS (Live P&L) ─── -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⚡ Open Positions — Live P&L</div>
+          <span style="font-size:11px;color:#64748b;" id="lastRefreshed">Updating...</span>
+        </div>
+
+        {% set open_trades = trades|selectattr('closed', 'equalto', False)|list %}
+        {% if open_trades %}
+        <div id="openPositions">
+          {% for t in open_trades %}
+          <div class="pos-row" id="pos-{{ t.id }}">
+            <div class="pos-top">
+              <div>
+                <div class="pos-symbol">{{ t.symbol }}</div>
+                <span class="pos-action-badge {{ 'badge-buy' if t.action=='BUY' else 'badge-sell' }}">{{ t.action }}</span>
+              </div>
+              <div>
+                <div style="font-size:11px;color:#64748b;margin-bottom:2px;">Bought at</div>
+                <div style="font-weight:600;">₹<span class="entry-price">{{ t.price }}</span></div>
+                <div style="font-size:11px;color:#64748b;margin-top:3px;">Qty: <b>{{ t.quantity }}</b></div>
+              </div>
+              <div class="pos-col">
+                <div class="pos-col-lbl">Current Price</div>
+                <div class="pos-col-val cur-price" data-symbol="{{ t.symbol }}">—</div>
+              </div>
+              <div class="pos-col">
+                <div class="pos-col-lbl">Unrealised P&L</div>
+                <div class="pos-col-val live-pnl" data-entry="{{ t.price }}" data-qty="{{ t.quantity }}" data-action="{{ t.action }}" data-symbol="{{ t.symbol }}">—</div>
+              </div>
+              <button class="close-btn" onclick="openCloseModal({{ t.id }}, '{{ t.symbol }}', {{ t.price }}, {{ t.quantity }}, '{{ t.action }}')">Close Position</button>
+            </div>
+            <div class="pos-pnl-bar">
+              <div class="pnl-bar-track"><div class="pnl-bar-fill pnl-bar-{{ t.id }}" style="width:0%;background:#22c55e;"></div></div>
+              <div class="pnl-bar-info">
+                <span>Stop loss: ₹{{ t.stop_loss|round(2) if t.stop_loss else 'None' }}</span>
+                <span class="pnl-pct-{{ t.id }}">0%</span>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-icon">📊</div>
+          <div class="empty-msg">No open positions right now.<br>Head to the dashboard to place a trade.</div>
+          <a href="/dashboard"><button class="empty-cta">Go to Dashboard</button></a>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- ─── EQUITY CURVE ─── -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📈 Cumulative P&L Curve</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="equityChart"></canvas>
+        </div>
+      </div>
+
+      <!-- ─── TRADE HISTORY ─── -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📜 Closed Trade History</div>
+        </div>
+        {% set closed_trades = trades|selectattr('closed', 'equalto', True)|list %}
+        {% if closed_trades %}
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Action</th>
+              <th>Qty</th>
+              <th>Entry Price</th>
+              <th>Stop Loss</th>
+              <th>Realised P&L</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in closed_trades %}
+            <tr>
+              <td><b>{{ t.symbol }}</b></td>
+              <td><span class="badge {{ 'badge-g' if t.action=='BUY' else 'badge-r' }}">{{ t.action }}</span></td>
+              <td>{{ t.quantity }}</td>
+              <td>₹{{ t.price }}</td>
+              <td style="color:#94a3b8;">{% if t.stop_loss %}₹{{ t.stop_loss|round(2) }}{% else %}—{% endif %}</td>
+              <td class="{{ 'g' if t.pnl >= 0 else 'r' }}"><b>{{ '+' if t.pnl >= 0 }}₹{{ t.pnl }}</b></td>
+              <td style="color:#64748b;font-size:12px;">{{ t.timestamp.strftime('%d %b %H:%M') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-icon">🕐</div>
+          <div class="empty-msg">No closed trades yet.</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ─── RIGHT COLUMN ─── -->
+    <div class="right-col">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📐 Saved Strategies</div>
+          <a href="/strategy/builder" class="card-action">+ New</a>
+        </div>
+        {% if strategies %}
+          {% for s in strategies %}
+          <div class="strat-item" onclick="location.href='/strategy/builder'">
+            <div class="strat-name">{{ s.name }}</div>
+            <div class="strat-meta">Saved {{ s.created_at.strftime('%d %b %Y') if s.created_at else '' }}</div>
+            {% set legs = s.legs_data | from_json %}
+            <div class="strat-legs">
+              {% for leg in legs %}
+              <span class="leg-chip {{ 'leg-buy' if leg.position=='BUY' else 'leg-sell' }}">
+                {{ leg.position }} {{ leg.type }} {{ leg.strike }}
+              </span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+        <div class="empty-state" style="padding:20px 0;">
+          <div class="empty-msg" style="font-size:13px;">No strategies saved yet.</div>
+          <a href="/strategy/builder"><button class="empty-cta" style="font-size:12px;padding:8px 16px;">Build one →</button></a>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Quick Stats Card -->
+      <div class="card">
+        <div class="card-header"><div class="card-title">🎯 Performance Summary</div></div>
+        <div style="font-size:13px;">
+          <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1e293b;">
+            <span style="color:#64748b;">Best Trade</span>
+            <span class="g" id="bestTrade">—</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1e293b;">
+            <span style="color:#64748b;">Worst Trade</span>
+            <span class="r" id="worstTrade">—</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1e293b;">
+            <span style="color:#64748b;">Avg Trade P&L</span>
+            <span id="avgTrade">—</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:9px 0;">
+            <span style="color:#64748b;">Most Traded</span>
+            <span id="mostTraded">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CLOSE POSITION MODAL ─── -->
+<div class="modal-overlay" id="closeModal">
+  <div class="modal">
+    <h3>Close Position</h3>
+    <p>You are about to close this trade at the current market price. Your realised P&L will be recorded.</p>
+    <div id="closeModalDetails"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="document.getElementById('closeModal').classList.remove('open')">Cancel</button>
+      <button class="modal-confirm" id="closeConfirmBtn">Confirm Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Data from server ───
+const allTrades = {{ trades_json|safe }};
+const closedTrades = allTrades.filter(t => t.closed);
+const openTrades   = allTrades.filter(t => !t.closed);
+
+// ─── Live prices store ───
+let livePrices = {};
+let pendingCloseTradeId = null;
+
+// ─── Equity Curve ───
+function buildEquityCurve(){
+  let equity = 0;
+  const labels = [], data = [];
+  closedTrades.forEach(t => {
+    equity += t.pnl;
+    labels.push(t.date);
+    data.push(parseFloat(equity.toFixed(2)));
+  });
+  if(labels.length === 0){ labels.push('Today'); data.push(0); }
+  const ctx = document.getElementById('equityChart');
+  new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [{
+      data, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.08)',
+      fill: true, borderWidth: 2, pointRadius: 0, tension: 0.3
+    }]},
+    options:{
+      responsive: true, maintainAspectRatio: false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ ticks:{color:'#64748b',maxTicksLimit:6}, grid:{color:'#1e293b'} },
+        y:{ ticks:{color:'#64748b'}, grid:{color:'#1e293b'} }
+      }
+    }
+  });
+}
+
+// ─── Performance Summary ───
+function buildSummary(){
+  if(!closedTrades.length) return;
+  const pnls = closedTrades.map(t => t.pnl);
+  const best  = Math.max(...pnls);
+  const worst = Math.min(...pnls);
+  const avg   = pnls.reduce((a,b)=>a+b,0) / pnls.length;
+  document.getElementById('bestTrade').textContent  = `+₹${best.toFixed(2)}`;
+  document.getElementById('worstTrade').textContent = `₹${worst.toFixed(2)}`;
+  document.getElementById('avgTrade').textContent   = `${avg>=0?'+':''}₹${avg.toFixed(2)}`;
+  document.getElementById('avgTrade').className     = avg>=0?'g':'r';
+
+  const freq = {};
+  allTrades.forEach(t => freq[t.symbol] = (freq[t.symbol]||0)+1);
+  const top = Object.entries(freq).sort((a,b)=>b[1]-a[1])[0];
+  if(top) document.getElementById('mostTraded').textContent = `${top[0]} (${top[1]}x)`;
+}
+
+// ─── Fetch live prices & update open positions ───
+async function refreshLivePrices(){
+  try{
+    const r = await fetch('/api/prices');
+    livePrices = await r.json();
+
+    let totalUnrealised = 0;
+    document.querySelectorAll('.live-pnl').forEach(el => {
+      const symbol = el.dataset.symbol;
+      const entry  = parseFloat(el.dataset.entry);
+      const qty    = parseInt(el.dataset.qty);
+      const action = el.dataset.action;
+      const curPrice = livePrices[symbol];
+      if(!curPrice) return;
+
+      // Update current price display
+      const curEl = document.querySelector(`.cur-price[data-symbol="${symbol}"]`);
+      if(curEl) curEl.textContent = `₹${curPrice}`;
+
+      // Calculate unrealised P&L
+      const diff = action === 'BUY' ? (curPrice - entry) : (entry - curPrice);
+      const pnl  = parseFloat((diff * qty).toFixed(2));
+      totalUnrealised += pnl;
+
+      el.textContent = `${pnl>=0?'+':''}₹${pnl}`;
+      el.className = `pos-col-val live-pnl ${pnl>=0?'g':'r'}`;
+
+      // Update progress bar
+      const pct = Math.min(100, Math.abs(pnl)/500*100);
+      const barEl = document.querySelector(`.pnl-bar-fill.pnl-bar-${el.closest('.pos-row').id.replace('pos-','')}`);
+      const pctEl = document.querySelector(`.pnl-pct-${el.closest('.pos-row').id.replace('pos-','')}`);
+      if(barEl){ barEl.style.width = pct+'%'; barEl.style.background = pnl>=0?'#22c55e':'#ef4444'; }
+      if(pctEl){ pctEl.textContent = `${pnl>=0?'+':''}${((diff/entry)*100).toFixed(2)}%`; pctEl.style.color = pnl>=0?'#22c55e':'#ef4444'; }
+    });
+
+    // Update unrealised total
+    const uEl = document.getElementById('unrealisedPnl');
+    if(openTrades.length > 0){
+      uEl.textContent = `${totalUnrealised>=0?'+':''}₹${totalUnrealised.toFixed(2)}`;
+      uEl.className = 's-val ' + (totalUnrealised>=0?'g':'r');
+    } else {
+      uEl.textContent = '₹0.00';
+      uEl.className = 's-val';
+    }
+
+    document.getElementById('lastRefreshed').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+    // Update close modal price if open
+    if(pendingCloseTradeId && document.getElementById('closeModal').classList.contains('open')){
+      updateCloseModalPrice();
+    }
+  } catch(e){ console.error(e); }
+}
+
+// ─── Close Position Flow ───
+let modalTradeData = null;
+
+function openCloseModal(tradeId, symbol, entryPrice, qty, action){
+  pendingCloseTradeId = tradeId;
+  modalTradeData = { tradeId, symbol, entryPrice, qty, action };
+  updateCloseModalDetails();
+  document.getElementById('closeModal').classList.add('open');
+}
+
+function updateCloseModalPrice(){
+  if(!modalTradeData) return;
+  updateCloseModalDetails();
+}
+
+function updateCloseModalDetails(){
+  const d = modalTradeData;
+  const curPrice = livePrices[d.symbol] || d.entryPrice;
+  const diff = d.action === 'BUY' ? (curPrice - d.entryPrice) : (d.entryPrice - curPrice);
+  const pnl  = (diff * d.qty).toFixed(2);
+  const pnlColor = pnl >= 0 ? '#22c55e' : '#ef4444';
+
+  document.getElementById('closeModalDetails').innerHTML = `
+    <div class="modal-row"><span style="color:#64748b">Symbol</span><b>${d.symbol}</b></div>
+    <div class="modal-row"><span style="color:#64748b">Your Position</span><b>${d.action}</b></div>
+    <div class="modal-row"><span style="color:#64748b">Quantity</span><b>${d.qty} contracts</b></div>
+    <div class="modal-row"><span style="color:#64748b">Entry Price</span><b>₹${d.entryPrice}</b></div>
+    <div class="modal-row"><span style="color:#64748b">Current Price</span><b>₹${curPrice}</b></div>
+    <div class="modal-row" style="margin-top:4px;"><span style="color:#64748b">Realised P&L</span>
+      <b style="font-size:16px;color:${pnlColor}">${pnl>=0?'+':''}₹${pnl}</b></div>`;
+
+  document.getElementById('closeConfirmBtn').onclick = () => confirmClose(d.tradeId, parseFloat(pnl));
+}
+
+async function confirmClose(tradeId, pnl){
+  try{
+    const r = await fetch('/api/close_trade', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ trade_id: tradeId, pnl })
+    });
+    const d = await r.json();
+    if(d.error){ showToast(d.error, 'error'); return; }
+    document.getElementById('closeModal').classList.remove('open');
+    showToast(`Position closed! P&L: ${pnl>=0?'+':''}₹${pnl}`, 'success');
+    setTimeout(() => location.reload(), 1500);
+  } catch(e){ showToast('Error closing trade', 'error'); }
+}
+
+// ─── Toast ───
+function showToast(msg, type='success'){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${type} show`;
+  setTimeout(() => t.className = `toast toast-${type}`, 3000);
+}
+
+// ─── Close modal on backdrop click ───
+document.getElementById('closeModal').addEventListener('click', e => {
+  if(e.target === document.getElementById('closeModal'))
+    document.getElementById('closeModal').classList.remove('open');
+});
+
+// ─── Init ───
+buildEquityCurve();
+buildSummary();
+refreshLivePrices();
+setInterval(refreshLivePrices, 2000);
+</script>
+</body>
+</html>

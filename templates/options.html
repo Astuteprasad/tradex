@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Option Chain</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;}
+.nav-links a:hover{color:white;}
+.container{padding:22px 28px;}
+h1{font-size:21px;margin-bottom:4px;}
+.sub{color:#64748b;font-size:13px;margin-bottom:20px;}
+/* Controls */
+.controls{display:flex;gap:12px;align-items:center;margin-bottom:18px;flex-wrap:wrap;}
+select,input{padding:8px 12px;border-radius:7px;border:1px solid #334155;background:#020617;color:white;font-size:13px;}
+select:focus,input:focus{outline:none;border-color:#22c55e;}
+.ctrl-btn{padding:8px 16px;border:1px solid #334155;border-radius:7px;background:transparent;color:#94a3b8;cursor:pointer;font-size:13px;transition:.2s;}
+.ctrl-btn.active,.ctrl-btn:hover{background:#1e293b;color:white;}
+/* Spot */
+.spot-bar{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:12px 18px;margin-bottom:16px;display:flex;align-items:center;gap:20px;}
+.spot-lbl{font-size:12px;color:#64748b;}
+.spot-val{font-size:22px;font-weight:700;color:#22c55e;}
+/* Chain table */
+.chain-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:#1e293b;padding:9px 10px;text-align:center;font-size:11px;color:#94a3b8;white-space:nowrap;}
+th.left{text-align:left;}
+td{padding:8px 10px;border-bottom:1px solid #1e293b;text-align:center;white-space:nowrap;}
+tr:hover td{background:#0d1a2e;}
+.atm-row td{background:#0d2a1a!important;font-weight:600;}
+.atm-row td.strike-col{background:#22c55e!important;color:#0f172a;font-weight:800;}
+.strike-col{background:#1a1a2e;color:#e2e8f0;font-weight:600;font-size:14px;}
+/* OI colors */
+.oi-high{color:#22c55e;}
+.oi-med{color:#f59e0b;}
+.oi-low{color:#94a3b8;}
+.oi-up{color:#22c55e;font-size:11px;}
+.oi-down{color:#ef4444;font-size:11px;}
+.g{color:#22c55e;}.r{color:#ef4444;}.a{color:#f59e0b;}
+/* Heatmap */
+.hm-cell{border-radius:4px;padding:6px 4px;display:inline-block;min-width:60px;font-weight:600;}
+/* Section labels */
+.section-hdr{text-align:center;background:#0a1628;padding:6px;font-size:11px;font-weight:700;letter-spacing:1px;color:#38bdf8;}
+/* View toggle */
+.view-tabs{display:flex;gap:4px;margin-bottom:14px;}
+.view-tab{padding:7px 18px;border-radius:7px;border:1px solid #334155;background:transparent;color:#94a3b8;cursor:pointer;font-size:13px;}
+.view-tab.active{background:#1e293b;color:white;border-color:#22c55e;}
+/* Heatmap view */
+#heatmapView{display:none;}
+.hm-grid{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;padding:10px;}
+.hm-box{border-radius:6px;padding:10px 4px;text-align:center;font-size:11px;cursor:pointer;transition:.2s;}
+.hm-box:hover{transform:scale(1.05);}
+.hm-label{font-size:10px;color:#94a3b8;margin-bottom:4px;}
+/* Mode */
+body.bm .adv{display:none!important;}
+</style>
+</head>
+<body class="{{ 'bm' if user.ui_mode=='beginner' }}" id="mainBody">
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/strategy">Strategies</a>
+    <a href="/backtest">Backtest</a>
+  </div>
+</nav>
+
+<div class="container">
+  <h1>📊 Option Chain</h1>
+  <div class="sub">Live simulated option chain. ATM strike highlighted. <span class="adv">Delta, IV, and OI shown.</span></div>
+
+  <div class="controls">
+    <select id="symbolSel" onchange="loadChain()">
+      <option>NIFTY50</option><option>AAPL</option><option>TSLA</option><option>RELIANCE</option><option>GOOGLE</option>
+    </select>
+    <label style="font-size:12px;color:#64748b;">Strike range:</label>
+    <select id="strikeRange" onchange="loadChain()">
+      <option value="5">±5 strikes (10 total)</option>
+      <option value="3">±3 strikes (6 total)</option>
+    </select>
+    <button class="ctrl-btn active" id="btnTable" onclick="showView('table')">Table</button>
+    <button class="ctrl-btn" id="btnHeatmap" onclick="showView('heatmap')">OI Heatmap</button>
+    <div style="margin-left:auto;font-size:12px;color:#64748b;" id="lastUpdate">Updating...</div>
+  </div>
+
+  <div class="spot-bar">
+    <div><div class="spot-lbl">Spot Price</div><div class="spot-val" id="spotVal">--</div></div>
+    <div><div class="spot-lbl">ATM Strike</div><div style="font-size:18px;font-weight:600;color:#f59e0b;" id="atmVal">--</div></div>
+    <div class="adv"><div class="spot-lbl">Avg IV</div><div style="font-size:18px;font-weight:600;" id="avgIv">--</div></div>
+  </div>
+
+  <div class="view-tabs">
+    <button class="view-tab active" id="btnTable" onclick="showView('table')">📋 Chain Table</button>
+    <button class="view-tab" id="btnHeatmap" onclick="showView('heatmap')">🔥 OI Heatmap</button>
+  </div>
+
+  <!-- TABLE VIEW -->
+  <div id="tableView" class="chain-wrap">
+    <table id="chainTable">
+      <thead>
+        <tr>
+          <th colspan="5" class="section-hdr" style="background:#001828;color:#38bdf8;">CALLS</th>
+          <th class="strike-col" rowspan="2" style="background:#1a1a2e;">STRIKE</th>
+          <th colspan="5" class="section-hdr" style="background:#1a001a;color:#f472b6;">PUTS</th>
+        </tr>
+        <tr>
+          <th>Premium</th>
+          <th class="adv">IV</th>
+          <th>OI</th>
+          <th>OI Chg</th>
+          <th class="adv">Delta</th>
+          <th>Premium</th>
+          <th class="adv">IV</th>
+          <th>OI</th>
+          <th>OI Chg</th>
+          <th class="adv">Delta</th>
+        </tr>
+      </thead>
+      <tbody id="chainBody">
+        <tr><td colspan="11" style="color:#64748b;text-align:center;padding:30px;">Loading option chain...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- HEATMAP VIEW -->
+  <div id="heatmapView">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:16px;">
+        <h3 style="font-size:13px;color:#38bdf8;margin-bottom:12px;">CALL OI Heatmap</h3>
+        <div id="callHeatmap"></div>
+      </div>
+      <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:16px;">
+        <h3 style="font-size:13px;color:#f472b6;margin-bottom:12px;">PUT OI Heatmap</h3>
+        <div id="putHeatmap"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let chainData = [];
+let uiMode = '{{ user.ui_mode }}';
+
+function showView(v){
+  document.getElementById('tableView').style.display = v==='table'?'block':'none';
+  document.getElementById('heatmapView').style.display = v==='heatmap'?'grid':'none';
+  document.querySelectorAll('.view-tab').forEach(b=>{b.classList.toggle('active', b.textContent.includes(v==='table'?'Chain':'Heatmap'));});
+}
+
+function oiColor(oi, max){
+  let pct = oi / max;
+  if(pct > 0.6) return 'oi-high';
+  if(pct > 0.3) return 'oi-med';
+  return 'oi-low';
+}
+
+function oiChangeHtml(chg){
+  if(chg > 0) return `<span class="oi-up">▲${chg}</span>`;
+  if(chg < 0) return `<span class="oi-down">▼${Math.abs(chg)}</span>`;
+  return '<span style="color:#64748b">–</span>';
+}
+
+async function loadChain(){
+  let sym = document.getElementById('symbolSel').value;
+  try{
+    let r = await fetch('/api/option_chain/'+sym);
+    let d = await r.json();
+    chainData = d.chain;
+    document.getElementById('spotVal').textContent = '₹'+d.spot;
+    document.getElementById('atmVal').textContent = d.atm;
+
+    let ivs = d.chain.map(s=>s.call.iv);
+    let avgIv = (ivs.reduce((a,b)=>a+b,0)/ivs.length).toFixed(1);
+    document.getElementById('avgIv').textContent = avgIv+'%';
+
+    let maxCallOI = Math.max(...d.chain.map(s=>s.call.oi));
+    let maxPutOI  = Math.max(...d.chain.map(s=>s.put.oi));
+
+    let tbody = document.getElementById('chainBody');
+    tbody.innerHTML = d.chain.map(row=>{
+      let cls = row.is_atm ? 'atm-row' : '';
+      let ccls = oiColor(row.call.oi, maxCallOI);
+      let pcls = oiColor(row.put.oi, maxPutOI);
+      return `<tr class="${cls}">
+        <td class="g">₹${row.call.premium}</td>
+        <td class="adv a">${row.call.iv}%</td>
+        <td class="${ccls}">${row.call.oi.toLocaleString()}</td>
+        <td>${oiChangeHtml(row.call.oi_change)}</td>
+        <td class="adv">${row.call.delta}</td>
+        <td class="strike-col">${row.strike}</td>
+        <td class="r">₹${row.put.premium}</td>
+        <td class="adv a">${row.put.iv}%</td>
+        <td class="${pcls}">${row.put.oi.toLocaleString()}</td>
+        <td>${oiChangeHtml(row.put.oi_change)}</td>
+        <td class="adv">${row.put.delta}</td>
+      </tr>`;
+    }).join('');
+
+    renderHeatmaps(d.chain);
+    document.getElementById('lastUpdate').textContent = 'Updated: '+new Date().toLocaleTimeString();
+  } catch(e){ console.error(e); }
+}
+
+function renderHeatmaps(chain){
+  let maxCOI = Math.max(...chain.map(s=>s.call.oi));
+  let maxPOI = Math.max(...chain.map(s=>s.put.oi));
+
+  function heatColor(val, max, isCall){
+    let pct = val / max;
+    if(isCall){
+      let r = Math.round(30 + pct*50); let g = Math.round(80 + pct*120); let b = Math.round(100 + pct*140);
+      return `rgb(${r},${g},${b})`;
+    } else {
+      let r = Math.round(80 + pct*150); let g = Math.round(30 + pct*50); let b = Math.round(80 + pct*100);
+      return `rgb(${r},${g},${b})`;
+    }
+  }
+
+  document.getElementById('callHeatmap').innerHTML = chain.map(row=>`
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+      <div style="width:70px;font-size:11px;color:#64748b;text-align:right;">${row.strike} ${row.is_atm?'⭐':''}</div>
+      <div style="flex:1;background:${heatColor(row.call.oi,maxCOI,true)};border-radius:4px;height:22px;position:relative;">
+        <div style="position:absolute;right:6px;top:3px;font-size:10px;font-weight:600;color:white;">${(row.call.oi/1000).toFixed(1)}K</div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('putHeatmap').innerHTML = chain.map(row=>`
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+      <div style="width:70px;font-size:11px;color:#64748b;text-align:right;">${row.strike} ${row.is_atm?'⭐':''}</div>
+      <div style="flex:1;background:${heatColor(row.put.oi,maxPOI,false)};border-radius:4px;height:22px;position:relative;">
+        <div style="position:absolute;right:6px;top:3px;font-size:10px;font-weight:600;color:white;">${(row.put.oi/1000).toFixed(1)}K</div>
+      </div>
+    </div>`).join('');
+}
+
+loadChain();
+setInterval(loadChain, 5000);
+</script>
+</body>
+</html>

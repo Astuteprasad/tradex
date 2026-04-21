@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Trade Options — {{ symbol }}</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;}
+.nav-links a:hover{color:white;}
+.container{display:grid;grid-template-columns:380px 1fr;height:calc(100vh - 52px);}
+/* LEFT */
+.left{border-right:1px solid #1e293b;overflow-y:auto;background:#020617;}
+.left-header{padding:14px 16px;border-bottom:1px solid #1e293b;}
+.spot-display{font-size:22px;font-weight:700;color:#22c55e;margin-bottom:2px;}
+.spot-sub{font-size:12px;color:#64748b;}
+.search-input{width:100%;padding:9px 12px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:white;font-size:13px;margin-top:10px;}
+.search-input:focus{outline:none;border-color:#22c55e;}
+.chain-header{display:grid;grid-template-columns:1fr 60px 1fr;gap:4px;padding:8px 14px;background:#1e293b;font-size:11px;color:#94a3b8;font-weight:600;position:sticky;top:0;z-index:10;}
+.chain-header .center{text-align:center;background:#0a1628;color:#38bdf8;border-radius:4px;padding:2px 6px;}
+.opt-row{display:grid;grid-template-columns:1fr 60px 1fr;gap:4px;padding:7px 14px;border-bottom:1px solid #1e293b;cursor:pointer;font-size:12px;transition:.15s;}
+.opt-row:hover{background:#1e293b;}
+.opt-row.atm{background:#0d1a0d;}
+.call-side{text-align:left;}
+.put-side{text-align:right;}
+.strike-badge{text-align:center;font-weight:700;font-size:12px;color:#38bdf8;}
+.call-prem{color:#22c55e;font-weight:600;}
+.put-prem{color:#ef4444;font-weight:600;}
+.oi-small{font-size:10px;color:#64748b;}
+/* RIGHT */
+.right{overflow-y:auto;padding:20px 24px;background:#0f172a;}
+.order-card{background:#020617;border:1px solid #1e293b;border-radius:11px;padding:18px;margin-bottom:16px;}
+.order-card h3{font-size:14px;font-weight:600;margin-bottom:14px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+label{display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;}
+input,select{width:100%;padding:9px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:white;font-size:13px;}
+input:focus,select:focus{outline:none;border-color:#22c55e;}
+/* Margin preview */
+.margin-preview{background:#1f1800;border:1px solid #f59e0b;border-radius:8px;padding:12px;margin:12px 0;font-size:12px;}
+.margin-preview b{color:#fbbf24;}
+/* Action buttons */
+.action-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.buy-btn{padding:12px;background:#22c55e;border:none;border-radius:8px;color:white;font-size:14px;font-weight:700;cursor:pointer;}
+.buy-btn:hover{background:#16a34a;}
+.sell-btn{padding:12px;background:#ef4444;border:none;border-radius:8px;color:white;font-size:14px;font-weight:700;cursor:pointer;}
+.sell-btn:hover{background:#dc2626;}
+/* Chart */
+.chart-card{background:#020617;border:1px solid #1e293b;border-radius:11px;padding:16px;margin-bottom:16px;}
+.chart-card h3{font-size:13px;margin-bottom:12px;}
+/* Metrics */
+.met-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.met{background:#020617;border:1px solid #1e293b;border-radius:8px;padding:12px;}
+.met .lbl{font-size:11px;color:#64748b;margin-bottom:3px;}
+.met .val{font-size:15px;font-weight:600;}
+.g{color:#22c55e;}.r{color:#ef4444;}.a{color:#f59e0b;}
+/* Discipline warning */
+.disc-warning{background:#300;border:1px solid #ef4444;border-radius:8px;padding:10px 12px;font-size:12px;color:#fca5a5;margin-bottom:12px;display:none;}
+.disc-warning.show{display:block;}
+/* Tooltip */
+.tip{border-bottom:1px dashed #334155;cursor:help;position:relative;}
+.tip:hover::after{content:attr(data-tip);position:absolute;bottom:120%;left:0;background:#1e293b;color:#e2e8f0;font-size:10px;padding:5px 8px;border-radius:5px;white-space:nowrap;z-index:50;border:1px solid #334155;}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">← Dashboard</a>
+    <a href="/strategy/builder">Strategy Builder</a>
+    <a href="/risk-settings">Risk Settings</a>
+  </div>
+</nav>
+
+<div class="container">
+  <!-- LEFT: OPTION CHAIN -->
+  <div class="left">
+    <div class="left-header">
+      <div class="spot-display" id="spotDisplay">Loading...</div>
+      <div class="spot-sub">{{ symbol }} · Live Option Chain</div>
+      <input type="text" class="search-input" id="search" placeholder="Filter by strike..." oninput="filterChain()">
+    </div>
+    <div class="chain-header">
+      <div>CALLS</div>
+      <div class="center">STRIKE</div>
+      <div style="text-align:right">PUTS</div>
+    </div>
+    <div id="chainRows"></div>
+  </div>
+
+  <!-- RIGHT: ORDER + CHART -->
+  <div class="right">
+    <div class="disc-warning" id="discWarning"></div>
+
+    <div class="order-card" id="orderCard">
+      <h3>📋 Place Order — <span id="ordTitle">Select an option from the chain</span></h3>
+
+      <div id="orderForm" style="display:none;">
+        <div class="form-row">
+          <div><label class="tip" data-tip="How many contracts to buy/sell">Quantity (contracts)</label>
+            <input type="number" id="ordQty" value="1" min="1" onchange="updateMarginPreview()"></div>
+          <div><label class="tip" data-tip="Automatically close trade if price drops below this">Stop Loss (₹)</label>
+            <input type="number" id="ordSL" placeholder="Auto-set at -2%"></div>
+        </div>
+        <div id="ordDetails" style="font-size:12px;color:#94a3b8;margin-bottom:8px;"></div>
+
+        <div class="margin-preview" id="marginPreview" style="display:none;">
+          <b>💰 Margin Required:</b> <span id="mpVal">--</span>
+          <div id="mpBreakdown" style="margin-top:4px;"></div>
+        </div>
+
+        <div class="action-row">
+          <button class="buy-btn" onclick="placeOrder('BUY')">Buy</button>
+          <button class="sell-btn" onclick="placeOrder('SELL')">Sell</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="met-row" id="metRow" style="display:none;">
+      <div class="met"><div class="lbl">Max Profit</div><div class="val g" id="mpProfit">--</div></div>
+      <div class="met"><div class="lbl">Max Loss</div><div class="val r" id="mpLoss">--</div></div>
+      <div class="met"><div class="lbl">Breakeven</div><div class="val a" id="mpBE">--</div></div>
+    </div>
+
+    <div class="chart-card" id="chartCard" style="display:none;">
+      <h3>Payoff Diagram at Expiry</h3>
+      <div style="position:relative;height:220px;">
+        <canvas id="payoffChart" role="img" aria-label="Option payoff diagram">Payoff diagram</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let allOptions = [];
+let selectedOpt = null;
+let payoffChart = null;
+let symbol = '{{ symbol }}';
+
+async function loadChain(){
+  let r = await fetch('/api/option_chain/'+symbol);
+  let d = await r.json();
+  document.getElementById('spotDisplay').textContent = '₹'+d.spot;
+  allOptions = [];
+  d.chain.forEach(row=>{
+    allOptions.push({name:`CALL ${row.strike}`, strike:row.strike, type:'CALL', isAtm:row.is_atm, ...row.call});
+    allOptions.push({name:`PUT ${row.strike}`, strike:row.strike, type:'PUT', isAtm:row.is_atm, ...row.put});
+  });
+  renderChain(allOptions, d.chain);
+}
+
+function renderChain(opts, chain){
+  let rows = document.getElementById('chainRows');
+  rows.innerHTML = chain.map(row=>`
+    <div class="opt-row ${row.is_atm?'atm':''}"
+         onclick="selectOption({name:'CALL ${row.strike}', strike:${row.strike}, type:'CALL', premium:${row.call.premium}, oi:${row.call.oi}, iv:${row.call.iv}, delta:${row.call.delta}})">
+      <div class="call-side">
+        <div class="call-prem">₹${row.call.premium}</div>
+        <div class="oi-small">OI: ${row.call.oi.toLocaleString()}</div>
+      </div>
+      <div class="strike-badge">${row.strike}${row.is_atm?' ⭐':''}</div>
+      <div class="put-side" onclick="event.stopPropagation();selectOption({name:'PUT ${row.strike}', strike:${row.strike}, type:'PUT', premium:${row.put.premium}, oi:${row.put.oi}, iv:${row.put.iv}, delta:${row.put.delta}})">
+        <div class="put-prem">₹${row.put.premium}</div>
+        <div class="oi-small">OI: ${row.put.oi.toLocaleString()}</div>
+      </div>
+    </div>`).join('');
+}
+
+function filterChain(){
+  let q = document.getElementById('search').value.toLowerCase();
+  document.querySelectorAll('.opt-row').forEach(r=>{
+    r.style.display = r.textContent.toLowerCase().includes(q)?'':'none';
+  });
+}
+
+function selectOption(opt){
+  selectedOpt = opt;
+  document.getElementById('ordTitle').textContent = `${opt.type} @ Strike ₹${opt.strike} — Premium ₹${opt.premium}`;
+  document.getElementById('ordDetails').innerHTML = `
+    IV: <b>${opt.iv}%</b> &nbsp;·&nbsp; OI: <b>${opt.oi.toLocaleString()}</b> &nbsp;·&nbsp; Delta: <b>${opt.delta}</b>`;
+  document.getElementById('orderForm').style.display='block';
+  document.getElementById('metRow').style.display='grid';
+  document.getElementById('chartCard').style.display='block';
+  updateMarginPreview();
+  renderPayoff(opt);
+  checkDiscipline();
+}
+
+async function updateMarginPreview(){
+  if(!selectedOpt) return;
+  let qty = parseInt(document.getElementById('ordQty').value)||1;
+  let legs = [{type:selectedOpt.type, position:'BUY', strike:selectedOpt.strike, premium:selectedOpt.premium, quantity:qty}];
+  let r = await fetch('/api/margin_estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({legs})});
+  let d = await r.json();
+  document.getElementById('mpVal').textContent = '₹'+d.total_margin.toLocaleString();
+  document.getElementById('marginPreview').style.display='block';
+}
+
+function renderPayoff(opt){
+  let prices=[], profits=[];
+  let start = opt.strike - 30, end = opt.strike + 30;
+  for(let p=start;p<=end;p++){
+    let pnl = opt.type==='CALL' ? Math.max(0,p-opt.strike)-opt.premium : Math.max(0,opt.strike-p)-opt.premium;
+    prices.push(p); profits.push(pnl);
+  }
+  let maxP = Math.max(...profits), minP = Math.min(...profits);
+  let bes = prices.filter((p,i)=>i>0&&((profits[i-1]<0&&profits[i]>=0)||(profits[i-1]>0&&profits[i]<=0)));
+  document.getElementById('mpProfit').textContent = maxP>0?'₹'+maxP.toFixed(2):'--';
+  document.getElementById('mpLoss').textContent = '₹'+(-opt.premium).toFixed(2);
+  document.getElementById('mpBE').textContent = bes.length?'₹'+bes[0]:'--';
+
+  if(payoffChart) payoffChart.destroy();
+  payoffChart = new Chart(document.getElementById('payoffChart'),{
+    type:'line',
+    data:{labels:prices,datasets:[{label:'P&L',data:profits,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,0.1)',fill:true,borderWidth:2,pointRadius:0,tension:0.2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#64748b'},grid:{color:'#1e293b'}},y:{ticks:{color:'#64748b'},grid:{color:'#1e293b'}}}}
+  });
+}
+
+async function checkDiscipline(){
+  let r = await fetch('/api/discipline_status');
+  let d = await r.json();
+  let w = document.getElementById('discWarning');
+  if(d.locked){
+    w.textContent = '🔒 Trading locked: '+( d.daily_pnl < -d.daily_loss_limit ? 'Daily loss limit reached.' : 'Daily trade limit reached.');
+    w.classList.add('show');
+  } else if(d.cooldown_secs > 0){
+    w.textContent = '⏸ Cooldown active: '+d.cooldown_secs+'s remaining before next trade.';
+    w.classList.add('show');
+  } else {
+    w.classList.remove('show');
+  }
+}
+
+async function placeOrder(action){
+  if(!selectedOpt){alert('Select an option first');return;}
+  await checkDiscipline();
+  if(document.getElementById('discWarning').classList.contains('show')){
+    alert('Trading is currently restricted. Check the warning above.');
+    return;
+  }
+  let qty = parseInt(document.getElementById('ordQty').value)||1;
+  let sl = document.getElementById('ordSL').value;
+  let r = await fetch('/api/place_trade',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({symbol, action, quantity:qty, stop_loss:sl||null})});
+  let d = await r.json();
+  if(d.error){
+    document.getElementById('discWarning').textContent = '⚠️ '+d.error;
+    document.getElementById('discWarning').classList.add('show');
+  } else {
+    alert(d.message);
+  }
+}
+
+loadChain();
+setInterval(loadChain, 5000);
+</script>
+</body>
+</html>

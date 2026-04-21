@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to TradeX</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;}
+body{background:#0f172a;color:white;min-height:100vh;display:flex;align-items:center;justify-content:center;}
+.wrap{width:560px;padding:20px;}
+.step{display:none;}
+.step.active{display:block;}
+.card{background:#020617;border:1px solid #1e293b;border-radius:16px;padding:36px;}
+.step-dots{display:flex;justify-content:center;gap:8px;margin-bottom:32px;}
+.dot{width:10px;height:10px;border-radius:50%;background:#1e293b;transition:.3s;}
+.dot.active{background:#22c55e;}
+.icon{font-size:48px;text-align:center;margin-bottom:16px;}
+h2{text-align:center;font-size:22px;margin-bottom:10px;}
+p{color:#94a3b8;text-align:center;line-height:1.7;margin-bottom:24px;}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;}
+.mode-card{border:2px solid #1e293b;border-radius:12px;padding:20px;cursor:pointer;transition:.3s;text-align:center;}
+.mode-card:hover,.mode-card.selected{border-color:#22c55e;background:#0d2a1a;}
+.mode-card h3{font-size:16px;margin-bottom:6px;}
+.mode-card p{font-size:13px;margin:0;}
+.features{list-style:none;text-align:left;margin-bottom:24px;}
+.features li{padding:10px 0;border-bottom:1px solid #1e293b;display:flex;gap:12px;align-items:center;color:#cbd5f5;}
+.features li:last-child{border:none;}
+.check{color:#22c55e;font-size:18px;}
+.btn{width:100%;padding:14px;background:#22c55e;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;color:white;transition:.2s;}
+.btn:hover{background:#16a34a;}
+.btn-outline{background:transparent;border:1px solid #334155;color:#94a3b8;margin-top:10px;}
+.btn-outline:hover{background:#1e293b;color:white;}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;}
+.badge-green{background:#0d2a1a;color:#22c55e;}
+.badge-blue{background:#0c1f3a;color:#60a5fa;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="step-dots">
+    <div class="dot active" id="d0"></div>
+    <div class="dot" id="d1"></div>
+    <div class="dot" id="d2"></div>
+    <div class="dot" id="d3"></div>
+  </div>
+
+  <!-- STEP 0: Welcome -->
+  <div class="step active" id="step0">
+    <div class="card">
+      <div class="icon">🏦</div>
+      <h2>Welcome to TradeX, {{ user.username }}!</h2>
+      <p>TradeX is a paper trading platform where you can practice options strategies risk-free. Let's take a quick tour.</p>
+      <ul class="features">
+        <li><span class="check">✓</span> Live simulated market prices</li>
+        <li><span class="check">✓</span> Options strategy builder with payoff charts</li>
+        <li><span class="check">✓</span> Backtesting engine with historical simulation</li>
+        <li><span class="check">✓</span> Risk management & discipline tools</li>
+      </ul>
+      <button class="btn" onclick="nextStep()">Get Started →</button>
+    </div>
+  </div>
+
+  <!-- STEP 1: Choose Mode -->
+  <div class="step" id="step1">
+    <div class="card">
+      <div class="icon">⚙️</div>
+      <h2>Choose your experience mode</h2>
+      <p>You can change this anytime from the dashboard.</p>
+      <div class="mode-grid">
+        <div class="mode-card" id="mc-beginner" onclick="selectMode('beginner')">
+          <div style="font-size:28px;margin-bottom:8px;">🌱</div>
+          <h3>Beginner</h3>
+          <p>Plain English labels, tooltips, no jargon. Great if you're new to options.</p>
+        </div>
+        <div class="mode-card" id="mc-advanced" onclick="selectMode('advanced')">
+          <div style="font-size:28px;margin-bottom:8px;">📊</div>
+          <h3>Advanced</h3>
+          <p>Full Greeks (Delta, Gamma, Theta, Vega), IV, and all metrics shown.</p>
+        </div>
+      </div>
+      <button class="btn" id="modeNextBtn" onclick="saveMode()" disabled style="opacity:0.5">Continue →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Risk Settings -->
+  <div class="step" id="step2">
+    <div class="card">
+      <div class="icon">🛡️</div>
+      <h2>Set your safety limits</h2>
+      <p>These protect you from large losses. You can adjust them anytime in Risk Settings.</p>
+      <ul class="features">
+        <li><span class="check">✓</span><div><b>Daily Loss Limit</b><br><small style="color:#94a3b8">Default: ₹5,000 — trading locks if you hit this</small></div></li>
+        <li><span class="check">✓</span><div><b>Max Loss Per Trade</b><br><small style="color:#94a3b8">Default: ₹2,000 — stop loss auto-set here</small></div></li>
+        <li><span class="check">✓</span><div><b>Cooldown Timer</b><br><small style="color:#94a3b8">15 min pause after 3 consecutive losses</small></div></li>
+        <li><span class="check">✓</span><div><b>Daily Trade Limit</b><br><small style="color:#94a3b8">Default: 10 trades/day to prevent overtrading</small></div></li>
+      </ul>
+      <button class="btn" onclick="nextStep()">Looks good →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Done -->
+  <div class="step" id="step3">
+    <div class="card" style="text-align:center;">
+      <div class="icon">🎉</div>
+      <h2>You're all set!</h2>
+      <p>Your account is configured. Start by exploring the dashboard, or try building your first options strategy.</p>
+      <div style="margin:20px 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <span class="badge badge-green">Risk limits active</span>
+        <span class="badge badge-blue">Mode: <span id="modeLabel">Beginner</span></span>
+      </div>
+      <a href="/dashboard"><button class="btn">Go to Dashboard →</button></a>
+      <a href="/strategy/builder"><button class="btn btn-outline" style="margin-top:10px;">Try Strategy Builder</button></a>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentStep = 0;
+let selectedMode = '{{ user.ui_mode }}';
+
+if(selectedMode === 'advanced') { selectMode('advanced'); }
+
+function nextStep(){
+  document.getElementById('step'+currentStep).classList.remove('active');
+  document.getElementById('d'+currentStep).classList.remove('active');
+  currentStep++;
+  document.getElementById('step'+currentStep).classList.add('active');
+  document.getElementById('d'+currentStep).classList.add('active');
+}
+
+function selectMode(m){
+  selectedMode = m;
+  document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('mc-'+m).classList.add('selected');
+  document.getElementById('modeNextBtn').disabled = false;
+  document.getElementById('modeNextBtn').style.opacity = '1';
+}
+
+function saveMode(){
+  fetch('/api/set_mode',{method:'POST',headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({mode: selectedMode})
+  }).then(()=>{
+    document.getElementById('modeLabel').textContent = selectedMode.charAt(0).toUpperCase()+selectedMode.slice(1);
+    nextStep();
+  });
+}
+</script>
+</body>
+</html>

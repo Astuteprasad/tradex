@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>TradeX Dashboard</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:white;}
+nav{background:#020617;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;position:sticky;top:0;z-index:100;}
+.nav-brand{font-weight:700;font-size:18px;color:#22c55e;letter-spacing:-0.5px;}
+.nav-links a{color:#94a3b8;margin-left:16px;text-decoration:none;font-size:13px;font-weight:500;}
+.nav-links a:hover{color:white;}
+.nav-right{display:flex;align-items:center;gap:10px;}
+.mode-toggle{display:flex;background:#1e293b;border-radius:20px;padding:3px;gap:2px;}
+.mode-btn{padding:5px 14px;border-radius:16px;border:none;cursor:pointer;font-size:12px;font-weight:600;transition:.2s;background:transparent;color:#94a3b8;}
+.mode-btn.active{background:#22c55e;color:white;}
+.bell-wrap{position:relative;}
+.bell-btn{background:none;border:none;color:#94a3b8;cursor:pointer;font-size:17px;padding:4px;}
+.bell-badge{position:absolute;top:-3px;right:-3px;background:#ef4444;color:white;font-size:9px;border-radius:50%;width:15px;height:15px;display:none;align-items:center;justify-content:center;font-weight:700;}
+.alerts-panel{position:absolute;top:42px;right:0;width:340px;background:#020617;border:1px solid #1e293b;border-radius:12px;z-index:200;padding:14px;display:none;box-shadow:0 10px 40px rgba(0,0,0,.7);}
+.alerts-panel.open{display:block;}
+.a-item{padding:9px 11px;border-radius:7px;margin-bottom:7px;font-size:12px;line-height:1.5;}
+.a-danger{background:#300;border-left:3px solid #ef4444;}
+.a-warning{background:#1f1800;border-left:3px solid #f59e0b;}
+.a-info{background:#001828;border-left:3px solid #38bdf8;}
+.container{padding:22px 26px;}
+.disc-bar{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:14px 18px;margin-bottom:18px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.di-label{font-size:11px;color:#64748b;margin-bottom:4px;}
+.di-val{font-size:17px;font-weight:600;}
+.di-val.g{color:#22c55e;}.di-val.r{color:#ef4444;}.di-val.a{color:#f59e0b;}
+.bar-bg{background:#1e293b;border-radius:3px;height:4px;margin-top:5px;}
+.bar-fill{height:4px;border-radius:3px;transition:.5s;}
+.banner{border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px;font-size:13px;}
+.banner-warn{background:#1f1800;border:1px solid #f59e0b;color:#fbbf24;display:none;}
+.banner-lock{background:#300;border:1px solid #ef4444;color:#fca5a5;display:none;}
+.banner.show{display:flex;}
+.card{background:#020617;padding:18px;border-radius:12px;margin-bottom:18px;border:1px solid #1e293b;}
+.card h2{font-size:16px;margin-bottom:12px;color:#e2e8f0;}
+table{width:100%;border-collapse:collapse;}
+th{background:#1e293b;padding:9px 12px;text-align:left;font-size:12px;color:#94a3b8;font-weight:600;}
+td{padding:9px 12px;border-bottom:1px solid #1e293b;font-size:13px;}
+tr:hover td{background:#0d1a2e;}
+.g{color:#22c55e;}.r{color:#ef4444;}
+.tip{position:relative;cursor:help;border-bottom:1px dashed #334155;}
+.tip:hover::after{content:attr(data-tip);position:absolute;bottom:130%;left:50%;transform:translateX(-50%);background:#1e293b;color:#e2e8f0;font-size:11px;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:50;border:1px solid #334155;}
+body.bm .adv{display:none!important;}
+.act-btn{padding:4px 10px;border:none;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600;}
+</style>
+</head>
+<body class="{{ 'bm' if user.ui_mode=='beginner' }}" id="mainBody">
+
+<nav>
+  <div class="nav-brand">TradeX</div>
+  <div class="nav-links">
+    <a href="/dashboard">Dashboard</a>
+    <a href="/options">Option Chain</a>
+    <a href="/strategy">Strategies</a>
+    <a href="/backtest">Backtest</a>
+    <a href="/portfolio">Portfolio</a>
+    <a href="/risk-settings">⚙ Risk</a>
+  </div>
+  <div class="nav-right">
+    <div class="mode-toggle">
+      <button class="mode-btn {{ 'active' if user.ui_mode=='beginner' }}" onclick="setMode('beginner')" id="btnB">Beginner</button>
+      <button class="mode-btn {{ 'active' if user.ui_mode=='advanced' }}" onclick="setMode('advanced')" id="btnA">Advanced</button>
+    </div>
+    <div class="bell-wrap">
+      <button class="bell-btn" onclick="toggleAlerts()">🔔<span class="bell-badge" id="ab"></span></button>
+      <div class="alerts-panel" id="ap">
+        <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+          <b style="font-size:13px;">Alerts</b>
+          <button onclick="clearAlerts()" style="font-size:11px;color:#64748b;background:none;border:none;cursor:pointer;">Clear all</button>
+        </div>
+        <div id="al"></div>
+      </div>
+    </div>
+    <a href="/logout" style="color:#64748b;font-size:12px;">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="banner banner-warn" id="cdBanner">⏸ <b>Cooldown active:</b> &nbsp;Resume in <span id="cdTimer">{{ cooldown_secs }}</span>s after consecutive losses.</div>
+  <div class="banner banner-lock" id="lockBanner">🔒 <b>Trading locked today.</b> Daily loss or trade limit reached.</div>
+
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;">
+    <div>
+      <div style="font-size:17px;font-weight:600;">Welcome back, {{ user.username }} 👋</div>
+      <div style="color:#64748b;font-size:12px;margin-top:2px;">Risk: <b style="color:#22c55e;">{{ user.risk_level or 'Not set' }}</b> &nbsp;·&nbsp; Mode: <b id="modeLabel">{{ user.ui_mode|capitalize }}</b></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a href="/strategy/builder"><button style="padding:8px 16px;background:#22c55e;border:none;border-radius:7px;color:white;font-weight:600;cursor:pointer;font-size:13px;">+ New Strategy</button></a>
+      <a href="/backtest"><button style="padding:8px 16px;background:#3b82f6;border:none;border-radius:7px;color:white;font-weight:600;cursor:pointer;font-size:13px;">Backtest</button></a>
+    </div>
+  </div>
+
+  <!-- DISCIPLINE BAR -->
+  <div class="disc-bar">
+    <div>
+      <div class="di-label tip" data-tip="Total profit/loss from all trades today">Today's P&L</div>
+      <div class="di-val {{ 'r' if daily_pnl < 0 else 'g' }}" id="dpnl">₹{{ daily_pnl }}</div>
+      <div class="bar-bg"><div class="bar-fill" id="pnlBar" style="background:#22c55e;width:0%"></div></div>
+    </div>
+    <div>
+      <div class="di-label tip" data-tip="Trades placed today vs your daily limit">Trades Today</div>
+      <div class="di-val" id="tc">{{ trade_count }} / {{ user.daily_trade_limit }}</div>
+      <div class="bar-bg"><div class="bar-fill" id="tcBar" style="background:#3b82f6;width:{{ [trade_count/user.daily_trade_limit*100,100]|min|round }}%"></div></div>
+    </div>
+    <div>
+      <div class="di-label tip" data-tip="Max loss allowed today before trading is locked">Daily Limit</div>
+      <div class="di-val a">₹{{ user.daily_loss_limit|int }}</div>
+    </div>
+    <div>
+      <div class="di-label">Status</div>
+      <div class="di-val {{ 'r' if cooldown_secs > 0 else 'g' }}" id="status">{{ '⏸ Cooldown' if cooldown_secs > 0 else '✓ Ready' }}</div>
+    </div>
+  </div>
+
+  {% if cooldown_secs > 0 %}<script>document.getElementById('cdBanner').classList.add('show');</script>{% endif %}
+
+  <div class="card">
+    <h2>📈 Live Market Prices</h2>
+    <table id="priceTable">
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Price</th>
+          <th class="adv">Session Chg %</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let prevPrices={}, sessionOpen={};
+let uiMode='{{ user.ui_mode }}';
+let cdSecs={{ cooldown_secs }};
+let dpnl={{ daily_pnl }};
+let dLimit={{ user.daily_loss_limit }};
+let tc={{ trade_count }};
+let tLimit={{ user.daily_trade_limit }};
+
+updateBars();
+
+if(cdSecs>0){
+  let iv=setInterval(()=>{
+    cdSecs--;
+    let el=document.getElementById('cdTimer');
+    if(el) el.textContent=cdSecs;
+    if(cdSecs<=0){clearInterval(iv);document.getElementById('cdBanner').classList.remove('show');document.getElementById('status').textContent='✓ Ready';document.getElementById('status').className='di-val g';}
+  },1000);
+}
+
+function updateBars(){
+  let pPct=Math.min(100,Math.abs(dpnl)/dLimit*100);
+  let pb=document.getElementById('pnlBar');
+  pb.style.width=pPct+'%';
+  pb.style.background=pPct>80?'#ef4444':pPct>50?'#f59e0b':'#22c55e';
+  if(dpnl<-dLimit||tc>=tLimit) document.getElementById('lockBanner').classList.add('show');
+}
+
+async function fetchPrices(){
+  try{
+    let r=await fetch('/api/prices'); let d=await r.json();
+    let tb=document.querySelector('#priceTable tbody'); tb.innerHTML='';
+    for(let s in d){
+      let p=d[s];
+      if(!sessionOpen[s]) sessionOpen[s]=p;
+      let cls=prevPrices[s]?(p>prevPrices[s]?'g':p<prevPrices[s]?'r':''):'';
+      let chg=((p-sessionOpen[s])/sessionOpen[s]*100).toFixed(2);
+      let cc=chg>=0?'g':'r';
+      tb.innerHTML+=`<tr onclick="location='/stock/${s}'" style="cursor:pointer">
+        <td><b>${s}</b></td>
+        <td class="${cls}"><b>${p}</b></td>
+        <td class="adv ${cc}">${chg>=0?'+':''}${chg}%</td>
+        <td>
+          <button class="act-btn" style="background:#1e293b;color:white;margin-right:4px" onclick="event.stopPropagation();location='/stock/${s}'">View</button>
+          <button class="act-btn" style="background:#3b82f6;color:white" onclick="event.stopPropagation();location='/trade-options/${s}'">Options</button>
+        </td></tr>`;
+      prevPrices[s]=p;
+    }
+    let ds=await fetch('/api/discipline_status'); let dd=await ds.json();
+    dpnl=dd.daily_pnl; tc=dd.trade_count;
+    document.getElementById('dpnl').textContent='₹'+dpnl;
+    document.getElementById('dpnl').className='di-val '+(dpnl<0?'r':'g');
+    document.getElementById('tc').textContent=tc+' / '+tLimit;
+    updateBars();
+    let ar=await fetch('/api/alerts'); let alerts=await ar.json();
+    let b=document.getElementById('ab');
+    if(alerts.length>0){b.textContent=alerts.length;b.style.display='flex';}else b.style.display='none';
+  }catch(e){console.error(e);}
+}
+
+function toggleAlerts(){
+  let p=document.getElementById('ap');p.classList.toggle('open');
+  if(p.classList.contains('open'))loadAlerts();
+}
+async function loadAlerts(){
+  let r=await fetch('/api/alerts');let d=await r.json();
+  let l=document.getElementById('al');
+  l.innerHTML=d.length?d.map(a=>`<div class="a-item a-${a.type}"><b>${a.time}</b> — ${a.message}</div>`).join(''):'<div style="color:#64748b;text-align:center;padding:16px 0;font-size:12px">No new alerts</div>';
+}
+async function clearAlerts(){
+  await fetch('/api/alerts/clear',{method:'POST'});
+  document.getElementById('ab').style.display='none';
+  document.getElementById('al').innerHTML='<div style="color:#64748b;text-align:center;padding:16px 0;font-size:12px">No new alerts</div>';
+}
+function setMode(m){
+  uiMode=m;
+  fetch('/api/set_mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:m})});
+  document.getElementById('btnB').classList.toggle('active',m==='beginner');
+  document.getElementById('btnA').classList.toggle('active',m==='advanced');
+  document.getElementById('modeLabel').textContent=m.charAt(0).toUpperCase()+m.slice(1);
+  document.getElementById('mainBody').className=m==='beginner'?'bm':'';
+}
+document.addEventListener('click',e=>{
+  let p=document.getElementById('ap');
+  if(!p.contains(e.target)&&!e.target.closest('.bell-wrap'))p.classList.remove('open');
+});
+setInterval(fetchPrices,2000);fetchPrices();
+</script>
+</body>
+</html>
